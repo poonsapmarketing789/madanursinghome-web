@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import { u } from '../data/site';
 import Base from '../layouts/Base.astro';
 import { Image } from 'astro:assets';
@@ -110,8 +111,8 @@ const price = site.priceFrom.toLocaleString('th-TH');
       <h2>บริหารงานโดยทีมสหวิชาชีพผู้เชี่ยวชาญ</h2>
       <p>ทำงานร่วมกับพยาบาลและผู้ช่วยพยาบาลที่มีประสบการณ์ด้านการดูแลผู้สูงอายุและผู้ป่วย ยินดีให้เข้าเยี่ยมชมศูนย์ก่อนตัดสินใจ</p>
       <div class="btn-row">
-        <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a>
-        {site.lineUrl && <a class="btn line" href={site.lineUrl}>ทัก LINE</a>}
+        <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a>
+        {site.lineUrl && <a class="btn line" href={site.lineUrl}><Icon name="line" />ทัก LINE</a>}
         <a class="btn ghost" href={u('/contact/')}>วิธีเดินทางและนัดเยี่ยมชม</a>
       </div>
     </div>

@@ -1,0 +1,24 @@
+---
+import Icon from './Icon.astro';
+import { site } from '../data/site';
+interface Props { only?: string[] }
+const { only } = Astro.props;
+const show = (k: string) => !only || only.includes(k);
+---
+<ul class="clist">
+  {show('address') && (
+    <li><Icon name="pin" /><span>{site.address}</span></li>
+  )}
+  {show('phone') && (
+    <li><Icon name="phone" /><span>{site.phones.map((p, i) => (<><a href={`tel:${p.tel}`}>{p.display}</a>{i < site.phones.length - 1 ? ' · ' : ''}</>))}</span></li>
+  )}
+  {show('line') && site.lineUrl && (
+    <li><Icon name="line" /><span>LINE: <a href={site.lineUrl}>{site.lineId}</a></span></li>
+  )}
+  {show('facebook') && (
+    <li><Icon name="facebook" /><span>Facebook: {site.facebookUrl ? <a href={site.facebookUrl}>{site.facebookName}</a> : site.facebookName}</span></li>
+  )}
+  {show('map') && site.mapsUrl && (
+    <li><Icon name="map" /><span><a href={site.mapsUrl}>เปิดแผนที่ Google Maps</a></span></li>
+  )}
+</ul>

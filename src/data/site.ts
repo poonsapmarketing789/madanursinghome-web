@@ -10,7 +10,6 @@ export const site = {
   ],
   address: 'เลขที่ 129 หมู่ 19 ต.เมืองพาน อ.พาน จ.เชียงราย 57120',
   facebookName: 'MADA NURSINGHOME-สาขาพาน เชียงราย',
-  handle: '@MADANURSINGHOME',
   // Fill these in when known; the buttons appear automatically.
   lineId: '@madanursinghome',
   lineUrl: 'https://line.me/R/ti/p/@madanursinghome',

@@ -2,6 +2,8 @@
 import { u } from '../data/site';
 import Base from '../layouts/Base.astro';
 import VisitForm from '../components/VisitForm.astro';
+import Icon from '../components/Icon.astro';
+import ContactList from '../components/ContactList.astro';
 import { site } from '../data/site';
 const faqs = [
   ['อยากเข้าเยี่ยมชมศูนย์ ต้องทำอย่างไร', `โทร ${site.phones.map((p) => p.display).join(' หรือ ')} เพื่อนัดวันและเวลาที่สะดวก`],
@@ -19,13 +21,13 @@ const faqs = [
         <div>
           <h2>โทรหาเรา</h2>
           <p>
-            {site.phones.map((p) => (<><a class="btn" href={`tel:${p.tel}`}>โทร {p.display}</a>{' '}</>))}
+            {site.phones.map((p) => (<><a class="btn" href={`tel:${p.tel}`}><Icon name="phone" />โทร {p.display}</a>{' '}</>))}
           </p>
-          {site.lineUrl && <p><a class="btn line" href={site.lineUrl}>ทัก LINE {site.lineId}</a></p>}
-          <h2>ที่อยู่</h2>
-          <p>{site.name}<br />{site.address}</p>
-          {site.mapsUrl && <p><a class="btn ghost" href={site.mapsUrl}>เปิดแผนที่ Google Maps</a></p>}
-          <p>Facebook: {site.facebookUrl ? <a href={site.facebookUrl}>{site.facebookName}</a> : site.facebookName} ({site.handle})</p>
+          {site.lineUrl && <p><a class="btn line" href={site.lineUrl}><Icon name="line" />ทัก LINE {site.lineId}</a></p>}
+          <h2>ช่องทางติดต่อ</h2>
+          <p><strong>{site.name}</strong></p>
+          <ContactList only={['address', 'line', 'facebook']} />
+          {site.mapsUrl && <p><a class="btn ghost" href={site.mapsUrl}><Icon name="map" />เปิดแผนที่ Google Maps</a></p>}
         </div>
         <VisitForm />
       </div>

@@ -12,6 +12,8 @@ import '../styles/global.css';
 import { Image } from 'astro:assets';
 import logo from '../assets/logo.png';
 import { site, testMode } from '../data/site';
+import Icon from '../components/Icon.astro';
+import ContactList from '../components/ContactList.astro';
 
 interface Props { title: string; description: string; }
 const { title, description } = Astro.props;
@@ -99,11 +101,7 @@ const jsonLd = {
         </div>
         <div>
           <h3>ติดต่อ</h3>
-          <p>
-            {site.address}<br />
-            {site.phones.map((p, i) => (<><a href={`tel:${p.tel}`}>{p.display}</a>{i < site.phones.length - 1 ? ' · ' : ''}</>))}
-            <br />Facebook: {site.facebookUrl ? <a href={site.facebookUrl}>{site.facebookName}</a> : site.facebookName} ({site.handle})
-          </p>
+          <ContactList only={['address', 'phone', 'line', 'facebook']} />
         </div>
         <div>
           <h3>ลิงก์</h3>
@@ -113,8 +111,8 @@ const jsonLd = {
     </footer>
 
     <div class="callbar">
-      <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทรเลย</a>
-      {site.lineUrl ? <a class="btn line" href={site.lineUrl}>ทัก LINE</a> : <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a>}
+      <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทรเลย</a>
+      {site.lineUrl ? <a class="btn line" href={site.lineUrl}><Icon name="line" />ทัก LINE</a> : <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a>}
     </div>
   </body>
 </html>

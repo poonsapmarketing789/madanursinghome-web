@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { u } from '../../data/site';
 import Base from '../../layouts/Base.astro';
 import { site, programs } from '../../data/site';
@@ -17,7 +18,7 @@ const others = programs.filter((x) => x.slug !== p.slug);
       {p.body.map((t) => <p>{t}</p>)}
       <p class="note">ราคาเริ่มต้น {site.priceFrom.toLocaleString('th-TH')} บาท/เดือน ค่าบริการจริงขึ้นอยู่กับอาการของผู้ป่วย กรุณาโทรสอบถามเพื่อประเมิน</p>
       <div class="btn-row">
-        <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a>
+        <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a>
         <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a>
       </div>
     </div>

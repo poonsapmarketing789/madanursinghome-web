@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import { u } from '../data/site';
 import Base from '../layouts/Base.astro';
 import { Image } from 'astro:assets';
@@ -30,7 +31,7 @@ const price = site.priceFrom.toLocaleString('th-TH');
           <p>มีห้อง VIP ให้บริการ (รายละเอียดและรูปห้องกำลังจัดทำ โปรดโทรสอบถาม)</p>
         </article>
       </div>
-      <div class="btn-row"><a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a><a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a></div>
+      <div class="btn-row"><a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a><a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a></div>
     </div>
   </section>
 </Base>

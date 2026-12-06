@@ -173,3 +173,14 @@ footer p { margin: 0; }
 .visit .status { margin: 14px 0 0; min-height: 1.5em; font-weight: 500; }
 .visit .status.ok { color: #1c6b3a; }
 .visit .status.err { color: #b3261e; }
+
+/* contact icons */
+.ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; }
+.clist { list-style: none; margin: 0; padding: 0; }
+.clist li { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 12px; }
+.clist .ico { margin-top: .32em; color: var(--gold); }
+.clist .ico-line { color: #06c755; }
+.clist .ico-facebook { color: #1877f2; }
+footer .clist .ico-facebook { color: #8ab4ff; }
+.btn .ico { width: 1.2em; height: 1.2em; margin-right: .45em; vertical-align: -.22em; }
+.callbar .btn { gap: 0; }
