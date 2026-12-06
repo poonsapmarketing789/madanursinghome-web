@@ -18,8 +18,6 @@ const price = site.priceFrom.toLocaleString('th-TH');
       <p class="sub">บ้านพักที่อบอุ่น สำหรับผู้ที่เรารัก</p>
       <p>{site.tagline} เปิดให้บริการดูแลผู้ป่วยใน โดยทีมแพทย์และพยาบาลผู้เชี่ยวชาญ</p>
       <div class="btn-row">
-        <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a>
-        {site.lineUrl && <a class="btn line" href={site.lineUrl}>ทัก LINE</a>}
         <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชมศูนย์</a>
       </div>
     </div>
