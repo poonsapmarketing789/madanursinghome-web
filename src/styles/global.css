@@ -49,7 +49,21 @@ nav ul { list-style: none; display: flex; gap: 2px; margin: 0; padding: 0; flex-
 nav a { display: block; padding: 8px 14px; border-radius: 999px; text-decoration: none; color: var(--ink); font-size: 1rem; }
 nav a:hover { background: var(--plum-soft); color: var(--plum); }
 nav a[aria-current='page'] { background: var(--plum); color: #fff; }
-@media (max-width: 760px) { header.top .wrap { flex-direction: column; align-items: flex-start; } nav a { padding: 6px 11px; font-size: .95rem; } }
+.menu-btn { display: none; }
+@media (max-width: 760px) {
+  header.top .wrap { flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
+  .brand { font-size: 1rem; gap: 8px; }
+  .brand img { width: 34px; height: 34px; }
+  .menu-btn { display: inline-flex; flex-direction: column; justify-content: center; gap: 5px; width: 42px; height: 42px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+  .menu-btn span { display: block; height: 2px; border-radius: 2px; background: var(--plum); transition: transform .2s, opacity .2s; }
+  header.top.open .menu-btn span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  header.top.open .menu-btn span:nth-child(2) { opacity: 0; }
+  header.top.open .menu-btn span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  nav { display: none; width: 100%; }
+  header.top.open nav { display: block; }
+  nav ul { flex-direction: column; gap: 2px; padding: 4px 0 6px; }
+  nav a { padding: 10px 14px; border-radius: 10px; font-size: 1rem; }
+}
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 28px; border-radius: 999px; background: linear-gradient(135deg, var(--plum-2), var(--plum)); color: #fff; font-weight: 700; text-decoration: none; border: 0; font-size: 1.05rem; cursor: pointer; box-shadow: 0 6px 18px rgba(59, 34, 87, .25); transition: transform .2s, box-shadow .2s; }
@@ -132,6 +146,11 @@ footer p { margin: 0; }
 
 .callbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255, 253, 249, .96); border-top: 1px solid var(--line); display: flex; gap: 10px; padding: 10px 14px; justify-content: center; box-shadow: 0 -4px 18px rgba(59, 34, 87, .14); }
 .callbar .btn { flex: 1; max-width: 280px; padding: 12px 10px; }
+@media (max-width: 760px) {
+  body { padding-bottom: 58px; }
+  .callbar { padding: 6px 12px; gap: 8px; }
+  .callbar .btn { padding: 8px 10px; font-size: .95rem; box-shadow: none; }
+}
 @media (min-width: 900px) { body { padding-bottom: 0; } .callbar { display: none; } }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

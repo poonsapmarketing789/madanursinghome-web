@@ -67,7 +67,10 @@ const jsonLd = {
           <Image src={logo} alt="" width={88} height={88} />
           <span>{site.name}</span>
         </a>
-        <nav aria-label="เมนูหลัก">
+        <button class="menu-btn" type="button" aria-label="เปิดเมนู" aria-expanded="false" aria-controls="main-nav">
+          <span></span><span></span><span></span>
+        </button>
+        <nav id="main-nav" aria-label="เมนูหลัก">
           <ul>
             {nav.map(([href, label]) => (
               <li><a href={href} aria-current={path === href ? 'page' : undefined}>{label}</a></li>
@@ -76,6 +79,15 @@ const jsonLd = {
         </nav>
       </div>
     </header>
+    <script>
+      const btn = document.querySelector('.menu-btn');
+      const header = document.querySelector('header.top');
+      btn?.addEventListener('click', () => {
+        const open = header!.classList.toggle('open');
+        btn.setAttribute('aria-expanded', String(open));
+        btn.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
+      });
+    </script>
 
     <main><slot /></main>
 
