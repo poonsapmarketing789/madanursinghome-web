@@ -1,0 +1,33 @@
+---
+import { u } from '../../data/site';
+import Base from '../../layouts/Base.astro';
+import { site, programs } from '../../data/site';
+
+export function getStaticPaths() {
+  return programs.map((p) => ({ params: { slug: p.slug }, props: { p } }));
+}
+const { p } = Astro.props;
+const others = programs.filter((x) => x.slug !== p.slug);
+---
+<Base title={p.title} description={`${p.title} ที่ MADA Nursinghome อ.พาน จ.เชียงราย ${p.short} เริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน`}>
+  <section class="pagehead">
+    <div class="wrap">
+      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › <a href={u('/services/')}>บริการ</a> › {p.title}</p>
+      <h1>{p.title}</h1>
+      {p.body.map((t) => <p>{t}</p>)}
+      <p class="note">ราคาเริ่มต้น {site.priceFrom.toLocaleString('th-TH')} บาท/เดือน ค่าบริการจริงขึ้นอยู่กับอาการของผู้ป่วย กรุณาโทรสอบถามเพื่อประเมิน</p>
+      <div class="btn-row">
+        <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a>
+        <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a>
+      </div>
+    </div>
+  </section>
+  <section class="alt">
+    <div class="wrap">
+      <h2>โปรแกรมอื่น ๆ</h2>
+      <div class="grid">
+        {others.map((o) => (<article class="card"><h3>{o.title}</h3><a class="more" href={u(`/services/${o.slug}/`)}>อ่านรายละเอียด →</a></article>))}
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,108 @@
+---
+import { u } from '../data/site';
+import '@fontsource/ibm-plex-sans-thai/thai-500.css';
+import '@fontsource/ibm-plex-sans-thai/thai-600.css';
+import '@fontsource/ibm-plex-sans-thai/latin-500.css';
+import '@fontsource/ibm-plex-sans-thai/latin-600.css';
+import '@fontsource/anuphan/thai-400.css';
+import '@fontsource/anuphan/thai-600.css';
+import '@fontsource/anuphan/latin-400.css';
+import '@fontsource/anuphan/latin-600.css';
+import '../styles/global.css';
+import { Image } from 'astro:assets';
+import logo from '../assets/logo.png';
+import { site, testMode } from '../data/site';
+
+interface Props { title: string; description: string; }
+const { title, description } = Astro.props;
+const path = Astro.url.pathname;
+const canonical = new URL(path, site.url).href;
+const fullTitle = path === u('/') ? title : `${title} | ${site.name}`;
+const nav = [
+  ['/', 'หน้าแรก'],
+  ['/rooms/', 'ห้องพักและราคา'],
+  ['/services/', 'บริการ'],
+  ['/gallery/', 'แกลเลอรี่'],
+  ['/contact/', 'ติดต่อ'],
+].map(([h, l]) => [u(h), l]);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'NursingHome',
+  name: site.name,
+  alternateName: site.nameTh,
+  url: site.url,
+  telephone: site.phones.map((p) => p.tel),
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: '129 หมู่ 19 ต.เมืองพาน',
+    addressLocality: 'อ.พาน',
+    addressRegion: 'เชียงราย',
+    postalCode: '57120',
+    addressCountry: 'TH',
+  },
+  priceRange: `เริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน`,
+};
+---
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {testMode ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical} />}
+    <link rel="icon" type="image/png" href={u('/favicon.png')} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="th_TH" />
+    <meta name="theme-color" content="#6a3fa0" />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href={u('/')}>
+          <Image src={logo} alt="" width={88} height={88} />
+          <span>{site.name}</span>
+        </a>
+        <nav aria-label="เมนูหลัก">
+          <ul>
+            {nav.map(([href, label]) => (
+              <li><a href={href} aria-current={path === href ? 'page' : undefined}>{label}</a></li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main><slot /></main>
+
+    <footer>
+      <div class="wrap grid">
+        <div>
+          <h3>{site.name}</h3>
+          <p>{site.nameTh}<br />{site.tagline}</p>
+        </div>
+        <div>
+          <h3>ติดต่อ</h3>
+          <p>
+            {site.address}<br />
+            {site.phones.map((p, i) => (<><a href={`tel:${p.tel}`}>{p.display}</a>{i < site.phones.length - 1 ? ' · ' : ''}</>))}
+            <br />Facebook: {site.facebookUrl ? <a href={site.facebookUrl}>{site.facebookName}</a> : site.facebookName} ({site.handle})
+          </p>
+        </div>
+        <div>
+          <h3>ลิงก์</h3>
+          <p>{nav.map(([href, label]) => (<><a href={href}>{label}</a><br /></>))}</p>
+        </div>
+      </div>
+    </footer>
+
+    <div class="callbar">
+      <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทรเลย</a>
+      {site.lineUrl ? <a class="btn line" href={site.lineUrl}>ทัก LINE</a> : <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a>}
+    </div>
+  </body>
+</html>

@@ -1,0 +1,27 @@
+---
+import { u } from '../../data/site';
+import Base from '../../layouts/Base.astro';
+import { programs, services } from '../../data/site';
+---
+<Base title="บริการและโปรแกรมการดูแล" description="โปรแกรมดูแลผู้สูงอายุ ผู้ป่วยติดเตียง อัมพฤกษ์อัมพาต อัลไซเมอร์ หลังผ่าตัด พร้อมกายภาพบำบัด กิจกรรมบำบัด โภชนาการ และรถพยาบาล ที่ MADA Nursinghome พาน เชียงราย">
+  <section class="pagehead">
+    <div class="wrap">
+      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › บริการ</p>
+      <h1>บริการและโปรแกรมการดูแล</h1>
+      <h2>โปรแกรมตามความต้องการของผู้ป่วย</h2>
+      <div class="grid">
+        {programs.map((p) => (
+          <article class="card"><h3>{p.title}</h3><p>{p.short}</p><a class="more" href={u(`/services/${p.slug}/`)}>อ่านรายละเอียด →</a></article>
+        ))}
+      </div>
+    </div>
+  </section>
+  <section class="alt">
+    <div class="wrap">
+      <h2>บริการเสริมภายในศูนย์</h2>
+      <div class="grid">
+        {services.map((s) => (<article class="card"><h3>{s.title}</h3><p>{s.text}</p></article>))}
+      </div>
+    </div>
+  </section>
+</Base>

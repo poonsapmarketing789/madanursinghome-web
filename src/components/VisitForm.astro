@@ -1,0 +1,93 @@
+---
+import { u, site } from '../data/site';
+const endpoint = u('/api/visit');
+---
+<form id="visit" class="visit" method="post" action={endpoint} data-endpoint={endpoint}>
+  <h2>นัดเยี่ยมชมศูนย์</h2>
+  <p>กรอกข้อมูลสั้น ๆ ทีมงานจะโทรกลับเพื่อยืนยันวันและเวลา</p>
+
+  <label>ชื่อผู้ติดต่อ <span class="req">*</span>
+    <input name="name" required maxlength="80" autocomplete="name" />
+  </label>
+  <label>เบอร์โทรที่ติดต่อกลับได้ <span class="req">*</span>
+    <input name="phone" type="tel" required inputmode="tel" maxlength="30" autocomplete="tel" placeholder="เช่น 081-234-5678" />
+  </label>
+  <label>เกี่ยวข้องกับผู้ป่วยอย่างไร
+    <select name="relation">
+      <option value="">เลือก</option>
+      <option>ลูก / หลาน</option>
+      <option>คู่สมรส</option>
+      <option>ญาติ</option>
+      <option>ตัวผู้ป่วยเอง</option>
+      <option>อื่น ๆ</option>
+    </select>
+  </label>
+  <div class="row2">
+    <label>วันที่สะดวก
+      <input name="date" type="date" />
+    </label>
+    <label>ช่วงเวลา
+      <select name="time">
+        <option value="">เลือก</option>
+        <option>ช่วงเช้า</option>
+        <option>ช่วงบ่าย</option>
+        <option>ไม่เจาะจง</option>
+      </select>
+    </label>
+  </div>
+  <label>อาการของผู้ป่วยโดยสังเขป (ไม่บังคับ)
+    <textarea name="note" rows="3" maxlength="300" placeholder="เช่น ติดเตียง / ผู้สูงอายุที่ต้องการคนดูแล"></textarea>
+  </label>
+  <p class="hint">กรุณาอย่าใส่ชื่อผู้ป่วย เลขบัตร หรือรายละเอียดการรักษา ให้แจ้งทางโทรศัพท์หรือเมื่อมาที่ศูนย์</p>
+
+  <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+  <input type="hidden" name="t" value="" />
+
+  <label class="check"><input type="checkbox" name="consent" value="1" required />
+    <span>ยินยอมให้ศูนย์ใช้ข้อมูลนี้เพื่อติดต่อกลับเรื่องนัดเยี่ยมชมเท่านั้น <span class="req">*</span></span>
+  </label>
+
+  <button class="btn gold" type="submit">ส่งคำขอนัดเยี่ยมชม</button>
+  <p class="status" role="status" aria-live="polite"></p>
+  <noscript><p class="note">เบราว์เซอร์ปิด JavaScript จึงส่งฟอร์มไม่ได้ กรุณาโทร {site.phones[0].display}{site.lineUrl ? ' หรือทัก LINE' : ''}</p></noscript>
+</form>
+
+<script>
+  const form = document.getElementById('visit') as HTMLFormElement | null;
+  if (form) {
+    const status = form.querySelector('.status') as HTMLElement;
+    const btn = form.querySelector('button[type=submit]') as HTMLButtonElement;
+    (form.elements.namedItem('t') as HTMLInputElement).value = String(Date.now());
+    const dateEl = form.elements.namedItem('date') as HTMLInputElement;
+    dateEl.min = new Date().toISOString().slice(0, 10);
+
+    const msg: Record<string, string> = {
+      rate: 'ส่งบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+      invalid: 'ข้อมูลไม่ครบ กรุณาตรวจชื่อ เบอร์โทร และการยินยอม',
+    };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      status.className = 'status';
+      status.textContent = 'กำลังส่ง...';
+      try {
+        const res = await fetch(form.dataset.endpoint!, { method: 'POST', body: new FormData(form) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          status.className = 'status ok';
+          status.textContent = 'ส่งคำขอเรียบร้อย ทีมงานจะโทรกลับเพื่อยืนยันโดยเร็ว';
+          form.reset();
+          setTimeout(() => (btn.disabled = false), 8000);
+          (form.elements.namedItem('t') as HTMLInputElement).value = String(Date.now());
+          return;
+        }
+        status.className = 'status err';
+        status.textContent = msg[data.error] || 'ส่งไม่สำเร็จ กรุณาโทรหรือทัก LINE ได้เลย';
+      } catch {
+        status.className = 'status err';
+        status.textContent = 'ส่งไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ต หรือโทรหาเราได้เลย';
+      }
+      btn.disabled = false;
+    });
+  }
+</script>

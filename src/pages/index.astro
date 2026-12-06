@@ -1,0 +1,121 @@
+---
+import { u } from '../data/site';
+import Base from '../layouts/Base.astro';
+import { Image } from 'astro:assets';
+import { site, highlights, programs, services, gallery } from '../data/site';
+import { photo } from '../data/photos';
+const price = site.priceFrom.toLocaleString('th-TH');
+---
+<Base
+  title="MADA Nursinghome ศูนย์ดูแลผู้สูงอายุและผู้ป่วยติดเตียง พาน เชียงราย"
+  description={`ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง อ.พาน จ.เชียงราย ดูแลโดยทีมแพทย์และพยาบาล เริ่มต้น ${price} บาท/เดือน โทร ${site.phones[0].display}`}
+>
+  <section class="hero">
+    <div class="bg"><Image src={photo('lounge-wide')} alt="" widths={[800, 1400]} sizes="100vw" loading="eager" /></div>
+    <div class="wrap">
+      <span class="eyebrow">Welcome to</span>
+      <h1>MADA Nursinghome</h1>
+      <p class="sub">บ้านพักที่อบอุ่น สำหรับผู้ที่เรารัก</p>
+      <p>{site.tagline} เปิดให้บริการดูแลผู้ป่วยใน โดยทีมแพทย์และพยาบาลผู้เชี่ยวชาญ</p>
+      <div class="btn-row">
+        <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a>
+        {site.lineUrl && <a class="btn line" href={site.lineUrl}>ทัก LINE</a>}
+        <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชมศูนย์</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip">
+    <div class="wrap">
+      <div class="box">
+        <div class="cell"><div class="k">ราคาเริ่มต้น</div><div class="v">{price} บาท/เดือน</div></div>
+        <div class="cell"><div class="k">ห้องพัก</div><div class="v">ห้อง VIP · ห้องรวม</div></div>
+        <div class="cell"><div class="k">ที่ตั้ง</div><div class="v">อ.พาน จ.เชียงราย</div></div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap two">
+      <div>
+        <span class="eyebrow">เกี่ยวกับเรา</span>
+        <h2>ที่พักผ่อนร่มรื่น ดูแลใกล้ชิดเหมือนครอบครัว</h2>
+        <p>ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง ดูแลโดยทีมแพทย์และพยาบาลผู้เชี่ยวชาญ เรามุ่งเน้นให้ทุกคนอาศัยอยู่ในที่ที่สะดวกสบายร่มรื่น มีสวนและน้ำตกไว้พักผ่อน มีสังคมและเพื่อน และได้รับการดูแลอย่างใกล้ชิดจากพยาบาลและผู้ช่วยพยาบาล</p>
+        <ul class="chips" style="margin-top:22px">{highlights.map((h) => <li>{h}</li>)}</ul>
+      </div>
+      <Image class="arch" src={photo('lounge')} alt="ห้องนั่งเล่นส่วนกลาง แสงธรรมชาติ พื้นไม้อบอุ่น" widths={[500, 800]} sizes="(min-width:800px) 480px, 100vw" />
+    </div>
+  </section>
+
+  <section class="alt">
+    <div class="wrap">
+      <div class="head center">
+        <span class="eyebrow">Programs</span>
+        <h2>โปรแกรมการดูแล</h2>
+        <p>เลือกโปรแกรมที่เหมาะกับความต้องการของผู้ป่วยและครอบครัว</p>
+      </div>
+      <div class="grid">
+        {programs.map((p, i) => (
+          <article class="card">
+            <span class="num">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{p.title}</h3>
+            <p>{p.short}</p>
+            <a class="more" href={u(`/services/${p.slug}/`)}>อ่านรายละเอียด</a>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap two">
+      <Image class="arch" src={photo('shared-room-1')} alt="ห้องรวม เตียงปรับระดับได้พร้อมสัญญาณเรียกพยาบาล" widths={[500, 800]} sizes="(min-width:800px) 480px, 100vw" />
+      <div>
+        <span class="eyebrow">Rooms &amp; Price</span>
+        <h2>ห้องพักและราคา</h2>
+        <p class="price">{price} <small>บาท/เดือน เป็นต้นไป</small></p>
+        <p>{site.priceIncludes}</p>
+        <p class="note">ราคาจริงขึ้นอยู่กับประเภทห้องและอาการของผู้ป่วย โปรดโทรสอบถามเพื่อประเมินค่าบริการ</p>
+        <div class="btn-row"><a class="btn ghost" href={u('/rooms/')}>ดูห้องพักและราคา</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cream">
+    <div class="wrap">
+      <div class="head center">
+        <span class="eyebrow">Services</span>
+        <h2>บริการของเรา</h2>
+      </div>
+      <div class="grid">
+        {services.map((s) => (<article class="card"><h3>{s.title}</h3><p>{s.text}</p></article>))}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Gallery</span>
+        <h2>บรรยากาศภายในศูนย์</h2>
+      </div>
+      <div class="gallery feature">
+        {gallery.slice(0, 5).map((g, i) => (<Image src={photo(g.file)} alt={g.alt} widths={i === 0 ? [700, 1100] : [400, 700]} sizes={i === 0 ? '(min-width:760px) 66vw, 100vw' : '(min-width:760px) 33vw, 50vw'} />))}
+      </div>
+      <div class="btn-row"><a class="btn ghost" href={u('/gallery/')}>ดูรูปทั้งหมด</a></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <span class="eyebrow">Visit us</span>
+      <h2>บริหารงานโดยทีมสหวิชาชีพผู้เชี่ยวชาญ</h2>
+      <p>ทำงานร่วมกับพยาบาลและผู้ช่วยพยาบาลที่มีประสบการณ์ด้านการดูแลผู้สูงอายุและผู้ป่วย ยินดีให้เข้าเยี่ยมชมศูนย์ก่อนตัดสินใจ</p>
+      <div class="btn-row">
+        <a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a>
+        {site.lineUrl && <a class="btn line" href={site.lineUrl}>ทัก LINE</a>}
+        <a class="btn ghost" href={u('/contact/')}>วิธีเดินทางและนัดเยี่ยมชม</a>
+      </div>
+    </div>
+  </section>
+</Base>

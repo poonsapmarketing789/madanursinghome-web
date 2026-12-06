@@ -1,0 +1,40 @@
+---
+import { u } from '../data/site';
+import Base from '../layouts/Base.astro';
+import VisitForm from '../components/VisitForm.astro';
+import { site } from '../data/site';
+const faqs = [
+  ['อยากเข้าเยี่ยมชมศูนย์ ต้องทำอย่างไร', `โทร ${site.phones.map((p) => p.display).join(' หรือ ')} เพื่อนัดวันและเวลาที่สะดวก`],
+  ['ราคาเท่าไหร่', `เริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน ค่าบริการจริงขึ้นอยู่กับประเภทห้องและอาการของผู้ป่วย ทีมงานจะประเมินและแจ้งให้ทราบ`],
+  ['ราคารวมอะไรบ้าง', site.priceIncludes],
+  ['มีบริการรถพยาบาลหรือไม่', 'มีบริการรถพยาบาล'],
+];
+---
+<Base title="ติดต่อและวิธีเดินทาง" description={`ติดต่อ MADA Nursinghome เลขที่ 129 หมู่ 19 ต.เมืองพาน อ.พาน จ.เชียงราย 57120 โทร ${site.phones.map((p) => p.display).join(', ')}`}>
+  <section class="pagehead">
+    <div class="wrap">
+      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › ติดต่อ</p>
+      <h1>ติดต่อและนัดเยี่ยมชม</h1>
+      <div class="two">
+        <div>
+          <h2>โทรหาเรา</h2>
+          <p>
+            {site.phones.map((p) => (<><a class="btn" href={`tel:${p.tel}`}>โทร {p.display}</a>{' '}</>))}
+          </p>
+          {site.lineUrl && <p><a class="btn line" href={site.lineUrl}>ทัก LINE {site.lineId}</a></p>}
+          <h2>ที่อยู่</h2>
+          <p>{site.name}<br />{site.address}</p>
+          {site.mapsUrl && <p><a class="btn ghost" href={site.mapsUrl}>เปิดแผนที่ Google Maps</a></p>}
+          <p>Facebook: {site.facebookUrl ? <a href={site.facebookUrl}>{site.facebookName}</a> : site.facebookName} ({site.handle})</p>
+        </div>
+        <VisitForm />
+      </div>
+    </div>
+  </section>
+  <section class="alt faq">
+    <div class="wrap">
+      <h2>คำถามที่พบบ่อย</h2>
+      {faqs.map(([q, a]) => (<details><summary>{q}</summary><p>{a}</p></details>))}
+    </div>
+  </section>
+</Base>

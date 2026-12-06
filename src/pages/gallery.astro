@@ -1,0 +1,18 @@
+---
+import { u } from '../data/site';
+import Base from '../layouts/Base.astro';
+import { Image } from 'astro:assets';
+import { gallery } from '../data/site';
+import { photo } from '../data/photos';
+---
+<Base title="แกลเลอรี่" description="ภาพบรรยากาศ ห้องพัก และห้องนั่งเล่นภายใน MADA Nursinghome ศูนย์ดูแลผู้สูงอายุ พาน เชียงราย">
+  <section class="pagehead">
+    <div class="wrap">
+      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › แกลเลอรี่</p>
+      <h1>แกลเลอรี่</h1>
+      <div class="gallery">
+        {gallery.map((g) => (<Image src={photo(g.file)} alt={g.alt} widths={[400, 700]} sizes="(min-width:760px) 33vw, 50vw" />))}
+      </div>
+    </div>
+  </section>
+</Base>

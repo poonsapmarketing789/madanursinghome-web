@@ -1,0 +1,36 @@
+---
+import { u } from '../data/site';
+import Base from '../layouts/Base.astro';
+import { Image } from 'astro:assets';
+import { site } from '../data/site';
+import { photo } from '../data/photos';
+const price = site.priceFrom.toLocaleString('th-TH');
+---
+<Base title="ห้องพักและราคา" description={`ห้อง VIP และห้องรวม ราคาเริ่มต้น ${price} บาท/เดือน รวมการดูแลความสะอาด กายภาพบำบัดขั้นพื้นฐาน กิจกรรมบำบัด และโภชนาการ`}>
+  <section class="pagehead">
+    <div class="wrap">
+      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › ห้องพักและราคา</p>
+      <h1>ห้องพักและราคา</h1>
+      <p class="price">เริ่มต้น {price} <small>บาท/เดือน</small></p>
+      <p><strong>ราคานี้รวม:</strong> {site.priceIncludes}</p>
+      <p class="note">ราคาแต่ละประเภทห้องและค่าใช้จ่ายเพิ่มเติม (ถ้ามี) ขึ้นอยู่กับอาการและความต้องการของผู้ป่วย กรุณาโทรสอบถามหรือนัดเยี่ยมชมเพื่อประเมินค่าบริการ</p>
+    </div>
+  </section>
+  <section class="alt">
+    <div class="wrap">
+      <h2>ประเภทห้อง</h2>
+      <div class="grid">
+        <article class="card">
+          <Image src={photo('shared-room-1')} alt="ห้องรวม" widths={[400, 700]} sizes="320px" />
+          <h3>ห้องรวม</h3>
+          <p>เตียงปรับระดับได้ พร้อมสัญญาณเรียกพยาบาลข้างเตียง พื้นไม้ โปร่งสว่าง</p>
+        </article>
+        <article class="card">
+          <h3>ห้อง VIP</h3>
+          <p>มีห้อง VIP ให้บริการ (รายละเอียดและรูปห้องกำลังจัดทำ โปรดโทรสอบถาม)</p>
+        </article>
+      </div>
+      <div class="btn-row"><a class="btn gold" href={`tel:${site.phones[0].tel}`}>โทร {site.phones[0].display}</a><a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a></div>
+    </div>
+  </section>
+</Base>

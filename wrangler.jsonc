@@ -1,0 +1,22 @@
+{
+  "name": "madanursinghome",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/mada/api/*"]
+  },
+  // Visit-form rate limit per IP (5 requests / 60s). Secrets LINE_CHANNEL_ACCESS_TOKEN and LINE_TO are set with `wrangler secret put`.
+  "ratelimits": [
+    { "name": "RL_VISIT", "namespace_id": "41101", "simple": { "limit": 5, "period": 60 } }
+  ],
+  // TEST: serve this site at เบอร์โทร.com/mada (zone below). Remove "routes" when moving to madanursinghome.com.
+  "routes": [
+    { "pattern": "xn--o3cf1ab1c2gra3f.com/mada", "zone_name": "xn--o3cf1ab1c2gra3f.com" },
+    { "pattern": "xn--o3cf1ab1c2gra3f.com/mada/*", "zone_name": "xn--o3cf1ab1c2gra3f.com" },
+    { "pattern": "www.xn--o3cf1ab1c2gra3f.com/mada", "zone_name": "xn--o3cf1ab1c2gra3f.com" },
+    { "pattern": "www.xn--o3cf1ab1c2gra3f.com/mada/*", "zone_name": "xn--o3cf1ab1c2gra3f.com" }
+  ]
+}
