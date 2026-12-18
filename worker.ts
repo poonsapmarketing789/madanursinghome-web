@@ -1,40 +1,18 @@
-// Cloudflare Worker: serves the static site (ASSETS) and handles POST .../api/visit,
-// forwarding visit requests to LINE via the Messaging API push endpoint.
-// Secrets (set with `wrangler secret put`): LINE_CHANNEL_ACCESS_TOKEN, LINE_TO (user or group id).
+// Cloudflare Worker: serves the static site (ASSETS) and handles the API:
+//   POST .../api/visit      visit requests -> LINE Messaging API push
+//   POST .../api/chat       AI assistant (Workers AI)
+//   .../api/portal/*        family portal (D1)
+//   .../api/admin/*         staff admin for the portal (D1)
+// Secrets (`wrangler secret put`): LINE_CHANNEL_ACCESS_TOKEN, LINE_TO, ADMIN_PASSWORD.
 
-interface Env {
-  ASSETS: { fetch(req: Request): Promise<Response> };
-  LINE_CHANNEL_ACCESS_TOKEN?: string;
-  LINE_TO?: string;
-  LINE_API_URL?: string; // override for local testing only
-  RL_VISIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
-}
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-  });
-
-const clean = (v: FormDataEntryValue | null, max: number) =>
-  (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+import { Env, json, clean, sameOrigin, rateOk } from './worker/util';
+import { handlePortal } from './worker/portal';
+import { handleLine } from './worker/line';
 
 async function handleVisit(req: Request, env: Env): Promise<Response> {
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
-
-  // Same-origin only (browsers always send Origin on POST fetches).
-  const origin = req.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(req.url).host) return json({ ok: false, error: 'origin' }, 403);
-
-  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
-  if (env.RL_VISIT) {
-    try {
-      const { success } = await env.RL_VISIT.limit({ key: ip });
-      if (!success) return json({ ok: false, error: 'rate' }, 429);
-    } catch {
-      /* binding unavailable: continue */
-    }
-  }
+  if (!sameOrigin(req)) return json({ ok: false, error: 'origin' }, 403);
+  if (!(await rateOk(env.RL_VISIT, req))) return json({ ok: false, error: 'rate' }, 429);
 
   let form: FormData;
   try {
@@ -42,20 +20,22 @@ async function handleVisit(req: Request, env: Env): Promise<Response> {
   } catch {
     return json({ ok: false, error: 'bad' }, 400);
   }
+  const f = (k: string, max: number) => clean(form.get(k), max);
 
   // Bot traps: honeypot field filled, or submitted faster than a human can type. Pretend success.
-  const started = Number(clean(form.get('t'), 20));
+  const started = Number(f('t', 20));
   const tooFast = Number.isFinite(started) && started > 0 && Date.now() - started < 3000;
-  if (clean(form.get('website'), 200) || tooFast) return json({ ok: true });
+  if (f('website', 200) || tooFast) return json({ ok: true });
 
-  const name = clean(form.get('name'), 80);
-  const phoneRaw = clean(form.get('phone'), 30);
+  const name = f('name', 80);
+  const phoneRaw = f('phone', 30);
   const phone = phoneRaw.replace(/[^\d+]/g, '');
-  const relation = clean(form.get('relation'), 60);
-  const note = clean(form.get('note'), 300);
-  const date = clean(form.get('date'), 40);
-  const time = clean(form.get('time'), 40);
-  const consent = clean(form.get('consent'), 10);
+  const relation = f('relation', 60);
+  const branch = f('branch', 60);
+  const note = f('note', 300);
+  const date = f('date', 40);
+  const time = f('time', 40);
+  const consent = f('consent', 10);
 
   const digits = phone.replace(/^\+66/, '0').replace(/\D/g, '');
   if (!name || digits.length < 9 || digits.length > 10 || !consent) return json({ ok: false, error: 'invalid' }, 422);
@@ -66,9 +46,10 @@ async function handleVisit(req: Request, env: Env): Promise<Response> {
     '📋 คำขอนัดเยี่ยมชม MADA Nursinghome',
     `ชื่อ: ${name}`,
     `โทร: ${phoneRaw}`,
+    branch && `สาขาที่สนใจ: ${branch}`,
     relation && `เกี่ยวข้องกับผู้ป่วย: ${relation}`,
     date && `วันที่สะดวก: ${date}`,
-    time && `ช่วงเวลา: ${time}`,
+    time && `เวลาที่สะดวก: ${time}`,
     note && `อาการโดยสังเขป: ${note}`,
   ]
     .filter(Boolean)
@@ -90,7 +71,16 @@ async function handleVisit(req: Request, env: Env): Promise<Response> {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(req.url);
-    if (pathname.endsWith('/api/visit')) return handleVisit(req, env);
+    const i = pathname.indexOf('/api/');
+    if (i >= 0) {
+      const base = pathname.slice(0, i); // '/mada' while testing, '' after go-live
+      const route = pathname.slice(i + 5).replace(/\/$/, '');
+      if (route === 'visit') return handleVisit(req, env);
+      if (route === 'line') return handleLine(req, env);
+      // AI chat widget is switched off for now (LINE bot planned): if (route === 'chat') return handleChat(req, env);
+      if (route.startsWith('portal/') || route.startsWith('admin/')) return handlePortal(req, env, base, route);
+      return json({ ok: false, error: 'not_found' }, 404);
+    }
     return env.ASSETS.fetch(req);
   },
 };

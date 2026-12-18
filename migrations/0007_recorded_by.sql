@@ -1,0 +1,2 @@
+ALTER TABLE updates ADD COLUMN recorded_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE updates ADD COLUMN recorded_user TEXT NOT NULL DEFAULT '';

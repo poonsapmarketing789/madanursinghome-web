@@ -1,0 +1,148 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="ระบบพนักงาน" need="attendance" eyebrow="Attendance">
+  <div class="at-bar">
+    <label>เดือน<input type="month" id="atMonth" /></label>
+  </div>
+  <div id="atSum" class="adm-list"></div>
+  <h3>ตั้งค่าสถานที่ทำงาน (พิกัด GPS)</h3>
+  <p class="hint">พนักงานลงเวลาได้เมื่ออยู่ในรัศมีของสถานที่ที่กำหนดเท่านั้น วิธีง่ายที่สุด: ไปยืนที่ศูนย์ แล้วกด "เพิ่มสถานที่ที่ตำแหน่งปัจจุบัน"</p>
+  <div id="atSites" class="adm-list"></div>
+  <p><button class="btn gold" type="button" id="atAddSite">เพิ่มสถานที่ที่ตำแหน่งปัจจุบัน</button> <span class="status" id="atMsg" role="status"></span></p>
+</AdminShell>
+<style is:global>
+  .at-bar { margin-bottom: 12px; }
+  .at-tbl { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .at-tbl th, .at-tbl td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  .at-tbl td.n { text-align: center; }
+  .at-late { color: #b3261e; font-weight: 600; }
+  .at-abs { color: #b3261e; font-weight: 700; }
+  .at-lv { color: #8a5a00; font-weight: 600; }
+  .at-ok { color: #1b6e3a; }
+  .at-sum-card { overflow-x: auto; }
+  .at-row-btn { margin-right: 4px; }
+  .at-det td { font-size: .9rem; }
+  .at-pic { max-width: 100%; border-radius: 12px; }
+</style>
+<script>
+  const adm = (window as any).adm;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const monthEl = document.getElementById('atMonth') as HTMLInputElement;
+  let settings: any = { sites: [], staff: [] };
+  let report: any = null;
+  let open: number | null = null;
+  const hhmm = (t: number) => new Date(t * 1000).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
+  const dthai = (day: string) => new Date(day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
+  const DN = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+  const wdText = (s: string) => String(s).split(',').filter(Boolean).map((d) => DN[Number(d)]).join(' ');
+    const STAT: Record<string, [string, string]> = { present: ['มาทำงาน', 'at-ok'], late: ['สาย', 'at-late'], absent: ['ขาดงาน', 'at-abs'], leave: ['ลา', 'at-lv'] };
+
+  function viewPic(id: number, who: string) {
+    adm.call('/att/selfie', { id }).then((r: any) => {
+      const dlg = document.createElement('dialog'); dlg.className = 'adm-dlg';
+      dlg.append(adm.el('h3', who));
+      if (r.d.selfie) { const i = document.createElement('img'); i.src = r.d.selfie; i.className = 'at-pic'; i.alt = 'เซลฟี่ตอนลงเวลา'; dlg.append(i); }
+      else dlg.append(adm.el('p', 'ไม่มีรูป'));
+      if (r.d.lat != null) { const a = adm.el('a', 'เปิดพิกัดใน Google Maps'); a.href = `https://www.google.com/maps?q=${r.d.lat},${r.d.lng}`; a.target = '_blank'; a.rel = 'noopener'; const p = adm.el('p'); p.append(a); dlg.append(p); }
+      const row = adm.el('div', '', 'adm-dlg-act'); const x = adm.el('button', 'ปิด', 'btn'); x.type = 'button'; x.onclick = () => dlg.close(); row.append(x); dlg.append(row);
+      dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+    });
+  }
+
+  function leaveDlg(s: any) {
+    adm.edit('บันทึกการลา: ' + s.name, [
+      { name: 'day', label: 'วันที่', type: 'date', value: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), required: true },
+      { name: 'type', label: 'ประเภทการลา', value: 'ลาป่วย', options: ['ลาป่วย', 'ลากิจ', 'ลาพักร้อน', 'ลาอื่นๆ'].map((t) => ({ v: t, t })) },
+      { name: 'note', label: 'หมายเหตุ', value: '', max: 200 },
+    ], async (v) => { const r = await adm.call('/att/leave', { staff_id: s.id, ...v }); if (!r.ok) return 'บันทึกไม่สำเร็จ'; await loadReport(); return ''; });
+  }
+
+  function drawSummary() {
+    const box = document.getElementById('atSum')!; box.textContent = '';
+    if (!report) return;
+    const c = adm.el('div', '', 'visit adm-card at-sum-card');
+    const t = adm.el('table', '', 'at-tbl');
+    const hr = adm.el('tr'); for (const h of ['พนักงาน', 'กะ', 'มา', 'สาย', 'ขาด', 'ลา', 'ออกก่อน', '']) hr.append(adm.el('th', h)); t.append(hr);
+    if (!report.staff.length) c.append(adm.el('p', 'ยังไม่มีพนักงาน'));
+    for (const s of report.staff) {
+      const r = adm.el('tr');
+      const nm = adm.el('td'); const nl = adm.el('a', s.name); nl.href = base + '/admin/staffdetail/?id=' + s.id; nl.style.cssText = 'font-weight:700;color:var(--deep)'; nm.append(nl); if (!s.configured) nm.append(adm.el('div', 'ยังไม่ตั้งสถานที่', 'sub'));
+      r.append(nm, adm.el('td', s.shift));
+      const num = (v: number, cls = '') => { const d = adm.el('td', String(v), 'n ' + (v ? cls : '')); return d; };
+      r.append(num(s.tot.present, 'at-ok'), num(s.tot.late, 'at-late'), num(s.tot.absent, 'at-abs'), num(s.tot.leave, 'at-lv'), num(s.tot.early, 'at-late'));
+      const act = adm.el('td');
+      const d = adm.el('button', open === s.id ? 'ซ่อน' : 'รายวัน', 'xdel at-row-btn'); d.type = 'button'; d.onclick = () => { open = open === s.id ? null : s.id; drawSummary(); };
+      const l = adm.el('button', '+ ลา', 'xdel at-row-btn'); l.type = 'button'; l.onclick = () => leaveDlg(s);
+      act.append(d, l); r.append(act); t.append(r);
+      if (open === s.id) {
+        const dr = adm.el('tr'); const dc = adm.el('td'); dc.colSpan = 8;
+        const dt = adm.el('table', '', 'at-tbl at-det');
+        const h2 = adm.el('tr'); for (const h of ['วันที่', 'สถานะ', 'เข้า', 'ออก', 'ห่างจุด', '']) h2.append(adm.el('th', h)); dt.append(h2);
+        if (!s.days.length) { const er = adm.el('tr'); er.append(adm.el('td', 'ไม่มีข้อมูลในเดือนนี้')); dt.append(er); }
+        for (const x of s.days) {
+          const rr = adm.el('tr'); const [lab, cls] = STAT[x.status] || ['', ''];
+          rr.append(adm.el('td', dthai(x.day)));
+          const stc = adm.el('td', lab + (x.status === 'late' ? ` ${x.in.late} น.` : x.leave ? ` (${x.leave.type})` : ''), cls); rr.append(stc);
+          rr.append(adm.el('td', x.in ? hhmm(x.in.at) : '-'), adm.el('td', x.out ? hhmm(x.out.at) + (x.out.early ? ' (ก่อนเวลา)' : '') : '-'), adm.el('td', x.in ? x.in.distance + ' ม.' : '-'));
+          const ac = adm.el('td');
+          if (x.in) { const b = adm.el('button', 'รูปเข้า', 'xdel at-row-btn'); b.type = 'button'; b.onclick = () => viewPic(x.in.id, `${s.name} · เข้างาน ${x.day} ${hhmm(x.in.at)}`); ac.append(b); }
+          if (x.out) { const b = adm.el('button', 'รูปออก', 'xdel at-row-btn'); b.type = 'button'; b.onclick = () => viewPic(x.out.id, `${s.name} · ออกงาน ${x.day} ${hhmm(x.out.at)}`); ac.append(b); }
+          if (x.leave) { const b = adm.el('button', 'ลบการลา', 'xdel at-row-btn'); b.type = 'button'; b.onclick = async () => { if (confirm('ลบการลานี้?')) { await adm.call('/att/leave/delete', { id: x.leave.id }); loadReport(); } }; ac.append(b); }
+          rr.append(ac); dt.append(rr);
+        }
+        dc.append(dt); dr.append(dc); t.append(dr);
+      }
+    }
+    c.append(t); box.append(c);
+  }
+
+  function siteDlg(s: any) {
+    adm.edit(s.id ? 'แก้ไขสถานที่' : 'เพิ่มสถานที่ทำงาน', [
+      { name: 'name', label: 'ชื่อสถานที่ (เช่น สาขาพาน)', value: s.name, required: true, max: 60 },
+      { name: 'paste', label: 'วางพิกัดหรือลิงก์จาก Google Maps (ไม่บังคับ ถ้าวางจะใช้ค่านี้แทนช่องล่าง)', value: '', max: 300 },
+      { name: 'lat', label: 'ละติจูด', value: String(s.lat), type: 'text' },
+      { name: 'lng', label: 'ลองจิจูด', value: String(s.lng), type: 'text' },
+      { name: 'radius', label: 'รัศมีที่ลงเวลาได้ (เมตร 30–1000)', value: String(s.radius), type: 'number', required: true },
+    ], async (v) => {
+      let lat = Number(v.lat), lng = Number(v.lng);
+      const m = String(v.paste || '').match(/(-?d{1,3}.d+)s*[,s]s*(-?d{1,3}.d+)/);
+      if (m) { lat = Number(m[1]); lng = Number(m[2]); }
+      if (!v.lat && !m || !Number.isFinite(lat) || !Number.isFinite(lng) || (!lat && !lng)) return 'ยังไม่มีพิกัด: วางพิกัดจาก Google Maps หรือกรอกละติจูด/ลองจิจูด';
+      const r = await adm.call('/att/site', { id: s.id, name: v.name, radius: v.radius, lat, lng });
+      if (!r.ok) return 'ข้อมูลไม่ถูกต้อง'; await loadSettings(); return '';
+    });
+  }
+
+  function drawSettings() {
+    const sb = document.getElementById('atSites')!; sb.textContent = '';
+    if (!settings.sites.length) sb.append(adm.el('p', 'ยังไม่มีสถานที่ พนักงานจะยังลงเวลาไม่ได้'));
+    for (const s of settings.sites) {
+      const c = adm.el('div', '', 'visit adm-card');
+      c.append(adm.el('b', s.name), adm.el('p', `${Number(s.lat).toFixed(5)}, ${Number(s.lng).toFixed(5)} · รัศมี ${s.radius} ม.`, 'sub'));
+      const e = adm.el('button', 'แก้ไข', 'xdel'); e.type = 'button'; e.onclick = () => siteDlg(s);
+      const d = adm.el('button', 'ลบ', 'xdel'); d.type = 'button'; d.onclick = async () => { if (confirm('ลบสถานที่ ' + s.name + ' ? พนักงานที่ใช้สถานที่นี้จะต้องตั้งใหม่')) { await adm.call('/att/site/delete', { id: s.id }); loadSettings(); loadReport(); } };
+      c.append(e, ' ', d); sb.append(c);
+    }
+  }
+
+  async function loadSettings() { const r = await adm.call('/att/settings'); if (r.ok) { settings = r.d; drawSettings(); } }
+  async function loadReport() { const r = await adm.call('/att/report', { month: monthEl.value }); if (r.ok) { report = r.d; drawSummary(); } }
+
+  adm.ready(() => {
+    monthEl.value = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
+    monthEl.onchange = () => { open = null; loadReport(); };
+    loadSettings(); loadReport();
+    document.getElementById('atAddSite')!.addEventListener('click', () => {
+      const m = document.getElementById('atMsg')!; m.textContent = 'กำลังอ่านตำแหน่ง…';
+      if (!navigator.geolocation) { m.textContent = 'อุปกรณ์นี้ไม่รองรับ GPS'; return; }
+      const ok = (p: GeolocationPosition) => { m.textContent = `แม่นยำ ±${Math.round(p.coords.accuracy)} ม.`; siteDlg({ id: 0, name: '', lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6), radius: 150 }); };
+      const fail = (e: GeolocationPositionError) => {
+        m.textContent = e.code === 1 ? 'เบราว์เซอร์ไม่อนุญาตให้ใช้ตำแหน่ง (เปิดสิทธิ์ตำแหน่งของเว็บนี้ หรือกรอกพิกัดเอง)' : 'อ่านตำแหน่งไม่ได้ (กรอกพิกัดเองได้)';
+        siteDlg({ id: 0, name: '', lat: '', lng: '', radius: 150 });
+      };
+      // try precise first, fall back to network location (PCs have no GPS chip)
+      navigator.geolocation.getCurrentPosition(ok, () => navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    });
+  });
+</script>

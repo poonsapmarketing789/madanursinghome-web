@@ -1,0 +1,143 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import VisitForm from '../components/VisitForm.astro';
+import { site, highlights, programs, gallery, u } from '../data/site';
+import { photo } from '../data/photos';
+const price = site.priceFrom.toLocaleString('th-TH');
+const steps = [
+  ['1', 'ติดต่อเรา', 'โทร แชท LINE หรือกรอกฟอร์มนัดเยี่ยมชมด้านล่าง'],
+  ['2', 'เยี่ยมชมศูนย์', 'ดูสถานที่จริง พูดคุยกับทีมพยาบาล และสอบถามได้เต็มที่'],
+  ['3', 'วางแผนการดูแล', 'ทีมประเมินอาการและแจ้งค่าใช้จ่ายที่ชัดเจนให้ครอบครัว'],
+];
+const faqs = [
+  ['ราคาเริ่มต้นเท่าไร', `เริ่มต้น ${price} บาทต่อเดือน ราคาจริงขึ้นอยู่กับสาขา ประเภทห้อง และอาการของผู้ป่วย ทีมงานจะแจ้งให้ชัดเจนก่อนตัดสินใจ`],
+  ['ราคารวมอะไรบ้าง', site.priceIncludes],
+  ['ต้องนัดล่วงหน้าไหมถ้าอยากเข้าชมศูนย์', 'แนะนำให้นัดล่วงหน้า ทีมงานจะโทรกลับเพื่อยืนยันวันและเวลา และเตรียมพยาบาลไว้ให้คำแนะนำ'],
+  ['มีกี่สาขา', 'ให้บริการ 2 สาขา คือ สาขาพาน เชียงราย และสาขาสันทราย เชียงใหม่'],
+];
+---
+<Base title="ศูนย์ดูแลผู้สูงอายุและผู้ป่วยติดเตียง เชียงราย · เชียงใหม่" description={`MADA Nursinghome ดูแลโดยทีมพยาบาลใกล้ชิด ราคาเริ่มต้น ${price} บาทต่อเดือน 2 สาขา นัดเยี่ยมชมฟรี`} noindex>
+  <section class="hero lp-hero">
+    <div class="bg"><Image src={photo('lounge-wide')} alt="" widths={[800, 1400]} sizes="100vw" loading="eager" /></div>
+    <div class="wrap">
+      <span class="eyebrow">Welcome to MADA</span>
+      <h1>บ้านพักที่อบอุ่น<br />สำหรับคนที่คุณรัก</h1>
+      <p class="sub">ดูแลใกล้ชิดโดยทีมพยาบาลและผู้ช่วยพยาบาล</p>
+      <ul class="lp-points">
+        <li>เริ่มต้น {price} บาท/เดือน</li>
+        <li>ห้อง VIP และห้องรวม</li>
+        <li>ห้องกายภาพบำบัดในศูนย์</li>
+      </ul>
+      <div class="btn-row">
+        <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" /> โทร {site.phones[0].display}</a>
+        <a class="btn ghost" href="#book">นัดเยี่ยมชม</a>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head center">
+        <span class="eyebrow">Who we care for</span>
+        <h2>ดูแลได้หลายความต้องการ</h2>
+      </div>
+      <div class="grid">
+        {programs.map((p, i) => (
+          <article class="card">
+            <span class="num">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{p.title.replace('โปรแกรมดูแล', '')}</h3>
+            <p>{p.short}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="dark">
+    <div class="wrap two">
+      <div>
+        <span class="eyebrow">Why MADA</span>
+        <h2>ทำไมครอบครัวเลือกมาดา</h2>
+        <ul class="lp-why">
+          {highlights.map((h) => <li>{h}</li>)}
+        </ul>
+        <div class="btn-row"><a class="btn gold" href={u('/tour/')}>ชมทัวร์เสมือนจริง</a></div>
+      </div>
+      <div class="frame"><Image class="arch" src={photo('shared-room-1')} alt={gallery[1].alt} widths={[500, 900]} sizes="(min-width:900px) 40vw, 90vw" /></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head center">
+        <span class="eyebrow">Gallery</span>
+        <h2>บรรยากาศภายในศูนย์</h2>
+      </div>
+      <div class="gallery feature">
+        {gallery.slice(0, 5).map((g, i) => (<Image src={photo(g.file)} alt={g.alt} widths={i === 0 ? [700, 1100] : [400, 700]} sizes={i === 0 ? '(min-width:760px) 66vw, 100vw' : '(min-width:760px) 33vw, 50vw'} />))}
+      </div>
+    </div>
+  </section>
+
+  <section class="cream">
+    <div class="wrap lp-price">
+      <span class="eyebrow">Price</span>
+      <p class="price">{price} <small>บาท/เดือน เป็นต้นไป</small></p>
+      <p>{site.priceIncludes}</p>
+      <p class="note">ราคาจริงขึ้นอยู่กับสาขา ประเภทห้อง และอาการของผู้ป่วย โปรดโทรสอบถาม</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head center">
+        <span class="eyebrow">Branches</span>
+        <h2>2 สาขา ใกล้บ้านคุณ</h2>
+      </div>
+      <div class="grid lp-branches">
+        <article class="card"><h3><Icon name="pin" /> สาขาพาน เชียงราย</h3><p>{site.address}</p><a class="more" href={site.maps[0].url}>ดูแผนที่ GPS</a></article>
+        <article class="card"><h3><Icon name="pin" /> สาขาสันทราย เชียงใหม่</h3><p>{site.addressSansai}</p><a class="more" href={site.maps[1].url}>ดูแผนที่ GPS</a></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="cream">
+    <div class="wrap">
+      <div class="head center"><span class="eyebrow">How it works</span><h2>เริ่มต้นง่าย 3 ขั้นตอน</h2></div>
+      <div class="grid">
+        {steps.map(([n, t, d]) => (<article class="card"><span class="num">{n}</span><h3>{t}</h3><p>{d}</p></article>))}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap lp-faq">
+      <div class="head center"><span class="eyebrow">FAQ</span><h2>คำถามที่พบบ่อย</h2></div>
+      {faqs.map(([q, a]) => (<details class="faq"><summary>{q}</summary><p>{a}</p></details>))}
+    </div>
+  </section>
+
+  <section class="band" id="book">
+    <div class="wrap">
+      <span class="eyebrow">Book a visit</span>
+      <h2>นัดเยี่ยมชมศูนย์ได้เลย</h2>
+      <p>ฟรี ไม่มีข้อผูกมัด ทีมงานจะโทรกลับเพื่อยืนยันวันและเวลา</p>
+      <VisitForm />
+    </div>
+  </section>
+</Base>
+
+<style is:global>
+  .lp-hero h1 { font-size: clamp(2.2rem, 7vw, 3.6rem); }
+  .lp-points { list-style: none; margin: 18px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .lp-points li { padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .5); color: #fff; font-weight: 600; font-size: .95rem; }
+  .lp-why { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 10px; }
+  .lp-why li { padding-left: 28px; position: relative; color: #fff; }
+  .lp-why li::before { content: '✓'; position: absolute; left: 0; color: var(--gold-2); font-weight: 700; }
+  .lp-price { text-align: center; }
+  .lp-price p { margin-left: auto; margin-right: auto; max-width: 46rem; }
+  .lp-faq { max-width: 780px; }
+  .lp-branches .card h3 svg { width: 1em; height: 1em; vertical-align: -.1em; }
+</style>

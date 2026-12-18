@@ -1,0 +1,29 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="สลิปเงินเดือน" need="payslip" eyebrow="Payslip">
+  <div class="at-bar"><label>งวดเดือน <select id="psPeriod"></select></label> <button type="button" class="btn" id="psPrint" hidden>พิมพ์ / บันทึก PDF</button></div>
+  <div id="psBox"></div>
+  <p class="hint">สลิปจะแสดงเมื่อผู้ดูแลปิดงวดเงินเดือนแล้วเท่านั้น หากตัวเลขไม่ถูกต้องให้แจ้งผู้ดูแล</p>
+</AdminShell>
+<script>
+  import { renderSlip, printSlips, SLIP_CSS, type Slip } from '../../data/slip';
+  import { monthTitle } from '../../data/rostergrid';
+  const adm = (window as any).adm;
+  const st = document.createElement('style'); st.textContent = SLIP_CSS; document.head.append(st);
+  const sel = document.getElementById('psPeriod') as HTMLSelectElement;
+  const box = document.getElementById('psBox')!;
+  const pbtn = document.getElementById('psPrint') as HTMLButtonElement;
+  let cur: Slip | null = null;
+  async function load(period = '') {
+    const r = await adm.call('/pay/mine', { period });
+    if (!r.ok) { box.textContent = 'โหลดไม่สำเร็จ'; return; }
+    sel.textContent = '';
+    for (const p of r.d.periods) { const o = adm.el('option', monthTitle(p)); o.value = p; sel.append(o); }
+    if (r.d.period) sel.value = r.d.period;
+    box.textContent = ''; cur = r.d.slip; pbtn.hidden = !cur;
+    if (!cur) { box.append(adm.el('p', 'ยังไม่มีสลิปเงินเดือน (ผู้ดูแลยังไม่ปิดงวด)', 'visit adm-card')); return; }
+    box.append(renderSlip(cur));
+  }
+  adm.ready(() => { sel.onchange = () => load(sel.value); pbtn.onclick = () => cur && printSlips([cur]); load(); });
+</script>

@@ -25,7 +25,7 @@ Visitor (assumed, owner has not stated otherwise): a family member of a patient 
 
 ## Constraints
 - Hosting on Cloudflare, static assets only (free tier).
-- Content comes from the current site (text, 27,000 THB/month starting price, phones 096-264-2692 and 088-225-2240, address 129 หมู่ 19 ต.เมืองพาน อ.พาน จ.เชียงราย 57120, Facebook "MADA NURSINGHOME-สาขาพาน เชียงราย", handle @MADANURSINGHOME). Gallery photos must be taken from the current site or supplied by the owner.
+- Content comes from the current site (text, 27,000 THB/month starting price, phone 096-264-2692 (the old second number 088-225-2240 was dropped by the owner), address 129 หมู่ 19 ต.เมืองพาน อ.พาน จ.เชียงราย 57120, Facebook "MADA NURSINGHOME-สาขาพาน เชียงราย", handle @MADANURSINGHOME). Gallery photos must be taken from the current site or supplied by the owner.
 - Folder: D:\madanursinghome (new, separate from the Poonsap files; not a git repo yet).
 
 ## Approaches considered

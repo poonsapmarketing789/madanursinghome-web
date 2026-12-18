@@ -1,24 +1,33 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { u } from '../../data/site';
 import Base from '../../layouts/Base.astro';
 import { programs, services } from '../../data/site';
+const picon: Record<string, 'people' | 'bed' | 'accessibility' | 'puzzle' | 'medkit'> = { 'elderly-care': 'people', 'bedridden-care': 'bed', 'stroke-paralysis-care': 'accessibility', 'alzheimers-care': 'puzzle', 'post-surgery-care': 'medkit' };
 ---
 <Base title="บริการและโปรแกรมการดูแล" description="โปรแกรมดูแลผู้สูงอายุ ผู้ป่วยติดเตียง อัมพฤกษ์อัมพาต อัลไซเมอร์ หลังผ่าตัด พร้อมกายภาพบำบัด กิจกรรมบำบัด โภชนาการ และรถพยาบาล ที่ MADA Nursinghome พาน เชียงราย">
-  <section class="pagehead">
+  <section class="ph">
     <div class="wrap">
-      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › บริการ</p>
+      <p class="ph-crumb"><a href={u('/')}>หน้าแรก</a> › บริการ</p>
       <h1>บริการและโปรแกรมการดูแล</h1>
-      <h2>โปรแกรมตามความต้องการของผู้ป่วย</h2>
-      <div class="grid">
+      <p class="ph-short">เลือกโปรแกรมที่เหมาะกับความต้องการของผู้ป่วยและครอบครัว</p>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <div class="grid pgrid">
         {programs.map((p) => (
-          <article class="card"><h3>{p.title}</h3><p>{p.short}</p><a class="more" href={u(`/services/${p.slug}/`)}>อ่านรายละเอียด →</a></article>
+          <article class="card oprog">
+            <h3><span class="aicon"><Icon name={picon[p.slug]} /></span>{p.title}</h3>
+            <div class="pbody"><p>{p.short}</p><a class="more" href={u('/services/' + p.slug + '/')}>อ่านรายละเอียด</a></div>
+          </article>
         ))}
       </div>
     </div>
   </section>
   <section class="alt">
     <div class="wrap">
-      <h2>บริการเสริมภายในศูนย์</h2>
+      <div class="head center"><span class="eyebrow">Facilities</span><h2>บริการเสริมภายในศูนย์</h2></div>
       <div class="grid">
         {services.map((s) => (<article class="card"><h3>{s.title}</h3><p>{s.text}</p></article>))}
       </div>

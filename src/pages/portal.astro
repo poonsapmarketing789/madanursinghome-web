@@ -1,0 +1,196 @@
+---
+import Base from '../layouts/Base.astro';
+import { u, site } from '../data/site';
+const api = u('/api/portal');
+---
+<Base title="พอร์ทัลสำหรับญาติ" description="พื้นที่สำหรับญาติของผู้พักอาศัย ดูความเป็นอยู่และการดูแลประจำวัน" noindex family>
+  <button slot="top" type="button" id="plogout" class="top-out" hidden>ออกจากระบบ</button>
+  <section class="pt-hero">
+    <div class="wrap">
+      <a class="back-home" href={u('/')}>‹ กลับหน้าหลักของศูนย์</a>
+      <h1 id="ptitle">สำหรับญาติ</h1>
+      <div class="pt-res" id="pres" hidden>
+        <p class="pk">ผู้พักอาศัย</p>
+        <h2 id="pname"></h2>
+        <p id="pmeta"></p>
+        <p class="pt-who" id="pwho"></p>
+      </div>
+    </div>
+  </section>
+  <section class="pt-main">
+    <div class="wrap">
+      <div id="portal" data-api={api} data-sw={u('/sw.js')} data-scope={u('/')}>
+        <form id="plogin" class="visit narrow" autocomplete="off">
+          <p>สำหรับญาติของผู้พักอาศัยเท่านั้น ใช้เบอร์โทรที่ลงทะเบียนไว้กับศูนย์ และรหัสเข้าใช้งานที่ทีมงานมอบให้</p>
+          <label>เบอร์โทรที่ลงทะเบียน
+            <input name="phone" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="เช่น 081-234-5678" />
+          </label>
+          <label>รหัสเข้าใช้งาน
+            <input name="code" required maxlength="20" autocapitalize="characters" autocomplete="one-time-code" placeholder="8 ตัวอักษร" />
+          </label>
+          <button class="btn gold" type="submit">เข้าสู่ระบบ</button>
+          <p class="status" role="status" aria-live="polite"></p>
+          <p class="hint">ยังไม่มีรหัส? ติดต่อทีมงานที่ {site.phones[0].display}{site.lineUrl ? ` หรือ LINE ${site.lineId}` : ''}</p>
+        </form>
+
+        <div id="pview" hidden>
+          <div class="pcard" id="ppush" hidden>
+            <p id="ppushmsg"></p>
+            <button type="button" class="btn gold" id="ppushbtn"></button>
+          </div>
+          <h3>บันทึกการดูแล</h3>
+          <div id="pfeed" class="feed"></div>
+          <p class="hint">ข้อมูลในหน้านี้เป็นความลับ เห็นได้เฉพาะญาติที่ศูนย์ลงทะเบียนไว้ หากมีข้อสงสัยหรือต้องการสอบถามเพิ่มเติม โทร {site.phones[0].display}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { careRows } from '../data/care';
+  const box = document.getElementById('portal') as HTMLElement;
+  const api = box.dataset.api!;
+  const login = document.getElementById('plogin') as HTMLFormElement;
+  const view = document.getElementById('pview') as HTMLElement;
+  const out = document.getElementById('plogout') as HTMLElement;
+  const title = document.getElementById('ptitle') as HTMLElement;
+  const status = login.querySelector('.status') as HTMLElement;
+  const kinds: Record<string, string> = { daily: 'สรุปประจำวัน', health: 'สุขภาพ', activity: 'กิจกรรม', meal: 'อาหาร', appointment: 'นัดหมาย', notice: 'แจ้งให้ทราบ' };
+  const fmt = (t: number) => new Date(t * 1000).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
+
+  async function load() {
+    const res = await fetch(api + '/me', { credentials: 'same-origin' });
+    if (!res.ok) { login.hidden = false; view.hidden = true; out.hidden = true; (document.getElementById('pres') as HTMLElement).hidden = true; return; }
+    const d = await res.json();
+    login.hidden = true; view.hidden = false; out.hidden = false; title.hidden = true; (document.getElementById('pres') as HTMLElement).hidden = false;
+    (document.getElementById('pname') as HTMLElement).textContent = d.resident.name;
+    (document.getElementById('pmeta') as HTMLElement).textContent = [d.resident.branch, d.resident.room && 'ห้อง ' + d.resident.room, d.resident.program].filter(Boolean).join(' · ');
+    (document.getElementById('pwho') as HTMLElement).textContent = 'เข้าสู่ระบบในนาม ' + d.family;
+    const feed = document.getElementById('pfeed') as HTMLElement;
+    feed.textContent = '';
+    if (!d.updates.length) { const p = document.createElement('p'); p.textContent = 'ยังไม่มีบันทึกการดูแล ทีมงานจะอัปเดตที่นี่'; feed.appendChild(p); }
+    for (const u of d.updates) {
+      const a = document.createElement('article');
+      a.className = 'fitem k-' + u.kind;
+      const h = document.createElement('header');
+      const b = document.createElement('b'); b.textContent = kinds[u.kind] || u.kind;
+      const t = document.createElement('time'); t.textContent = fmt(u.created_at);
+      h.append(b, t);
+      a.append(h);
+      const rows = careRows(u.data);
+      if (rows.length) {
+        const ul = document.createElement('ul'); ul.className = 'care-tiles';
+        for (const [k, v] of rows) { const li = document.createElement('li'); const kb = document.createElement('small'); kb.textContent = k; const vb = document.createElement('b'); vb.textContent = v; li.append(kb, vb); ul.appendChild(li); }
+        a.appendChild(ul);
+      }
+      if (u.body) { const p = document.createElement('p'); p.textContent = u.body; a.appendChild(p); }
+      if (u.vitals) { const v = document.createElement('p'); v.className = 'vit'; v.textContent = u.vitals; a.appendChild(v); }
+      feed.appendChild(a);
+    }
+  }
+
+  login.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    status.className = 'status'; status.textContent = 'กำลังตรวจสอบ...';
+    const fd = new FormData(login);
+    const res = await fetch(api + '/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: fd.get('phone'), code: fd.get('code') }) });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.ok) { login.reset(); status.textContent = ''; load(); return; }
+    status.className = 'status err';
+    status.textContent = d.error === 'locked' || d.error === 'rate' ? 'ลองหลายครั้งเกินไป กรุณารอสักครู่' : d.error === 'not_configured' ? 'ระบบยังไม่เปิดใช้งาน' : 'เบอร์โทรหรือรหัสไม่ถูกต้อง';
+  });
+  document.getElementById('plogout')!.addEventListener('click', async () => {
+    if (pushOk) { try { const sub = await currentSub(); if (sub) { const j: any = sub.toJSON(); await post('/push/unsubscribe', { endpoint: j.endpoint }); await sub.unsubscribe(); } } catch { /* ignore */ } }
+    await fetch(api + '/logout', { method: 'POST', credentials: 'same-origin' });
+    view.hidden = true; login.hidden = false; out.hidden = true; title.hidden = false;
+  });
+
+  // ---- web push (device notifications) ----
+  const pbox = document.getElementById('ppush') as HTMLElement;
+  const pmsg = document.getElementById('ppushmsg') as HTMLElement;
+  const pbtn = document.getElementById('ppushbtn') as HTMLButtonElement;
+  const swUrl = box.dataset.sw!, swScope = box.dataset.scope!;
+  const b64uToBytes = (b: string) => Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const post = (path: string, body: unknown) => fetch(api + path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  let pushKey = '';
+
+  async function currentSub() { const reg = await navigator.serviceWorker.getRegistration(swScope); return reg ? reg.pushManager.getSubscription() : null; }
+  async function syncSub(sub: PushSubscription) { const j: any = sub.toJSON(); await post('/push/subscribe', { endpoint: j.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth }); }
+
+  async function pushUi() {
+    pbox.hidden = true;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (!pushOk) {
+      if (ios) { pbox.hidden = false; pmsg.textContent = 'ต้องการแจ้งเตือนบน iPhone: กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" จากนั้นเปิดจากไอคอนบนหน้าจอโฮม'; pbtn.hidden = true; }
+      return;
+    }
+    const k = await fetch(api + '/push/key').then((r) => r.json()).catch(() => ({ ok: false }));
+    if (!k.ok) return;
+    pushKey = k.key;
+    pbox.hidden = false; pbtn.hidden = false;
+    if (Notification.permission === 'denied') { pmsg.textContent = 'การแจ้งเตือนถูกปิดในเบราว์เซอร์ เปิดได้ที่การตั้งค่าของเว็บไซต์'; pbtn.hidden = true; return; }
+    const sub = await currentSub();
+    if (sub && Notification.permission === 'granted') {
+      await syncSub(sub);
+      pmsg.textContent = 'การแจ้งเตือนบนอุปกรณ์นี้เปิดอยู่';
+      pbtn.textContent = 'ปิดการแจ้งเตือน';
+      pbtn.onclick = async () => { const j: any = sub.toJSON(); await post('/push/unsubscribe', { endpoint: j.endpoint }); await sub.unsubscribe(); pushUi(); };
+    } else {
+      pmsg.textContent = 'รับแจ้งเตือนเมื่อมีบันทึกการดูแลใหม่ ทันทีบนอุปกรณ์นี้';
+      pbtn.textContent = 'เปิดการแจ้งเตือน';
+      pbtn.onclick = async () => {
+        pbtn.disabled = true;
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') { pushUi(); return; }
+          const reg = await navigator.serviceWorker.register(swUrl, { scope: swScope });
+          await navigator.serviceWorker.ready;
+          const sub2 = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(pushKey) }));
+          await syncSub(sub2);
+        } catch { pmsg.textContent = 'เปิดการแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง'; }
+        pbtn.disabled = false; pushUi();
+      };
+    }
+  }
+  if (pushOk) navigator.serviceWorker.register(swUrl, { scope: swScope }).catch(() => {});
+
+  load().then(() => { if (!view.hidden) pushUi(); });
+  login.addEventListener('submit', () => setTimeout(() => { if (!view.hidden) pushUi(); }, 1500));
+</script>
+<style is:global>
+  body.family { background: var(--cream-2); }
+  .pt-hero { background: radial-gradient(600px 300px at 90% 0%, rgba(230, 185, 74, .24), transparent 60%), linear-gradient(160deg, var(--deep), var(--deep-2)); border-bottom: 3px solid var(--gold-2); padding: 22px 0 28px; color: #fff; }
+  .pt-hero .wrap, .pt-main .wrap { max-width: 880px; }
+  .pt-hero h1 { color: #fff; margin: 6px 0 0; font-size: clamp(1.7rem, 5vw, 2.4rem); }
+  .pt-hero .back-home { background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .45); margin-bottom: 18px; }
+  .pt-res[hidden] { display: none; }
+  .pt-res .pk { margin: 0; font-size: .78rem; letter-spacing: .24em; color: var(--gold-2); font-weight: 600; }
+  .pt-res h2 { color: #fff; margin: 2px 0 6px; font-size: clamp(1.8rem, 6vw, 2.6rem); }
+  .pt-res p { margin: 0; color: rgba(255, 255, 255, .92); font-size: 1.05rem; }
+  .pt-res .pt-who { margin-top: 10px; display: inline-block; padding: 5px 14px; border-radius: 999px; background: rgba(255, 255, 255, .14); font-size: .92rem; }
+  .pt-main { padding: 26px 0 70px; }
+  .pt-main #plogin { margin-top: 0; }
+  .pt-main h3 { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; font-size: 1.3rem; color: var(--deep); }
+  .pt-main h3::before { content: ''; width: 6px; height: 1.1em; border-radius: 3px; background: var(--gold-2); }
+  #ppush { background: #fff !important; border: 1px solid var(--gold-soft); border-left: 5px solid var(--gold-2); border-radius: 14px; box-shadow: 0 2px 10px rgba(59, 34, 87, .07); flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  #ppush[hidden] { display: none; }
+  #ppush p { color: var(--ink-strong) !important; margin: 0; }
+  #portal .fitem { border: 1px solid var(--gold-soft); border-left: 0; border-top: 5px solid var(--deep); border-radius: 16px; padding: 0 0 6px; overflow: hidden; box-shadow: 0 3px 14px rgba(59, 34, 87, .09); }
+  #portal .fitem.k-health { border-top-color: #c0392b; } #portal .fitem.k-meal { border-top-color: #2e8b57; } #portal .fitem.k-activity { border-top-color: #d98a00; }
+  #portal .fitem header { padding: 14px 18px 4px; margin: 0; }
+  #portal .fitem header b { background: var(--plum-soft, #f3ebff); color: var(--deep); padding: 4px 14px; border-radius: 999px; font-size: 1rem; }
+  #portal .fitem.k-health header b { background: #fdecea; color: #962d22; } #portal .fitem.k-meal header b { background: #e6f4ec; color: #1f6b43; } #portal .fitem.k-activity header b { background: #fff2d6; color: #8a5600; }
+  #portal .fitem > p { padding: 0 18px; margin: 10px 0 10px; }
+  #portal .fitem > p:not(.vit) { background: var(--cream-2); border-left: 4px solid var(--gold-2); border-radius: 0 10px 10px 0; padding: 12px 16px; margin: 10px 18px 12px; }
+  .care-tiles { list-style: none; margin: 10px 0 4px; padding: 0 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .care-tiles li { padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--line); display: grid; gap: 2px; }
+  .care-tiles small { font-size: .85rem; color: var(--muted); }
+  .care-tiles b { font-size: 1.12rem; color: var(--ink-strong); font-weight: 600; }
+  @media (min-width: 700px) { .care-tiles { grid-template-columns: repeat(3, 1fr); } }
+  .back-home { display: inline-block; margin: 0 0 14px; padding: 9px 18px; border-radius: 999px; border: 1.5px solid var(--gold-soft); background: #fff; color: var(--ink-strong); font-weight: 600; text-decoration: none; }
+  .care-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
+  .care-chips li { padding: 4px 12px; border-radius: 999px; background: var(--cream-2); border: 1px solid var(--gold-soft); font-size: 1rem; }
+  .care-chips b { font-weight: 600; }
+</style>

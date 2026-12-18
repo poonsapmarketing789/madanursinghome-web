@@ -1,0 +1,160 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="ระบบเงินเดือน" need="payroll" eyebrow="Payroll">
+  <section class="cal-card" aria-label="เงินเดือน">
+    <div class="cal-head">
+      <div class="cal-title">
+        <button type="button" class="cal-nav" id="pyPrev" aria-label="เดือนก่อนหน้า">‹</button>
+        <h2 id="pyTitle">…</h2>
+        <button type="button" class="cal-nav" id="pyNext" aria-label="เดือนถัดไป">›</button>
+        <button type="button" class="cal-today" id="pyToday">เดือนนี้</button>
+      </div>
+      <div class="cal-tools"><span id="pyState" class="py-state"></span></div>
+    </div>
+    <div class="cal-body">
+      <div id="pyList"></div>
+      <div class="py-acts">
+        <button type="button" class="btn" id="pyCsv">ส่งออก Excel (CSV)</button>
+        <button type="button" class="btn" id="pyPrintAll">พิมพ์สลิปทั้งหมด</button>
+        <button type="button" class="btn gold" id="pyClose">ปิดงวดเดือนนี้</button>
+      </div>
+    </div>
+  </section>
+  <details class="rs-help"><summary>วิธีคำนวณ</summary><p>รายเดือน: อัตรารายวัน = เงินเดือน ÷ 30 หักขาดงานเป็นวัน และหักมาสาย (เกิน 10 นาที) นาทีละ อัตรารายวัน ÷ 8 ชม. ÷ 60 · รายวัน: จ่ายตามวันที่มาทำงาน หักมาสายแบบเดียวกัน · รายชั่วโมง: จ่ายตามชั่วโมงที่ลงเวลาจริง · OT: ออกเกินเวลาเลิกกะตั้งแต่ 30 นาที คิด 1.5 เท่า แก้จำนวนชั่วโมงได้ · ประกันสังคม 5% ไม่เกิน 750 บาท · วันลาไม่หักสำหรับรายเดือน · ปิดงวดแล้วตัวเลขถูกล็อกและพนักงานเห็นสลิป ถ้าต้องแก้ให้กด "เปิดงวดอีกครั้ง" (สลิปที่ปิดไว้จะถูกลบและคำนวณใหม่)</p></details>
+</AdminShell>
+<style is:global>
+  .py-state { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .85rem; background: #fff; color: var(--deep); }
+  .py-state.closed { background: #d9f2e1; color: #1b6e3a; }
+  .py-tbl { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .py-tbl th, .py-tbl td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
+  .py-tbl th:first-child, .py-tbl td:first-child { text-align: left; }
+  .py-tbl td small { display: block; color: var(--muted); font-size: .76rem; }
+  .py-tbl tfoot td { font-weight: 700; border-top: 2px solid var(--gold-2); }
+  .py-net { font-weight: 700; color: var(--deep); }
+  .py-warn { color: #b3261e; }
+  .py-btns { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+  .py-wrap { overflow-x: auto; }
+  .py-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .py-dlg h4 { margin: 12px 0 4px; color: var(--deep); }
+  .py-dlg .it { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  .py-dlg form { display: grid; gap: 6px; margin-top: 6px; }
+  .py-dlg .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  @media (max-width: 640px) { .py-tbl .hide-s { display: none; } }
+</style>
+<script>
+  import { printSlips, money, TYPE_TH, SLIP_CSS, type Slip } from '../../data/slip';
+  import { monthTitle, GRID_CSS } from '../../data/rostergrid';
+  const adm = (window as any).adm;
+  const st = document.createElement('style'); st.textContent = GRID_CSS + SLIP_CSS; document.head.append(st);
+  const $ = (id: string) => document.getElementById(id)!;
+  const bkk = () => new Date(Date.now() + 7 * 3600e3);
+  const shift = (m: string, n: number) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
+  let period = bkk().toISOString().slice(0, 7);
+  let data: { closed: boolean; closed_at: number; closed_by: string; slips: (Slip & { adj: any[]; stats: any })[] } | null = null;
+
+  function draw() {
+    if (!data) return;
+    $('pyTitle').textContent = monthTitle(period);
+    const sEl = $('pyState'); sEl.className = 'py-state' + (data.closed ? ' closed' : '');
+    sEl.textContent = data.closed ? `ปิดงวดแล้ว · ${adm.fmt(data.closed_at)} · ${data.closed_by}` : 'ฉบับร่าง (ยังไม่ปิดงวด)';
+    const btn = $('pyClose'); btn.textContent = data.closed ? 'เปิดงวดอีกครั้ง' : 'ปิดงวดเดือนนี้'; btn.className = 'btn ' + (data.closed ? '' : 'gold');
+    const host = $('pyList'); host.textContent = '';
+    if (!data.slips.length) { host.append(adm.el('p', 'ยังไม่มีข้อมูลพนักงาน')); return; }
+    const wrap = adm.el('div', '', 'py-wrap'); const t = adm.el('table', '', 'py-tbl');
+    const hr = adm.el('tr'); for (const h of ['พนักงาน', 'รายได้', 'รายการหัก', 'รับสุทธิ', '']) hr.append(adm.el('th', h)); t.append(hr);
+    let tg = 0, td = 0, tn = 0;
+    for (const s of data.slips) {
+      tg += s.gross; td += s.totalDeduct; tn += s.net;
+      const tr = adm.el('tr');
+      const n = adm.el('td'); n.append(adm.el('b', s.name));
+      n.append(adm.el('small', s.unset ? 'ยังไม่ตั้งค่าจ้าง' : `${TYPE_TH[s.pay_type]} ${money(s.rate)}`, s.unset ? 'py-warn' : ''));
+      n.append(adm.el('small', `มา ${s.stats.present} · สาย ${s.stats.late} · ขาด ${s.stats.absent} · ลา ${s.stats.leave} · OT ${s.stats.otHours} ชม.`));
+      tr.append(n, adm.el('td', money(s.gross)), adm.el('td', money(s.totalDeduct)), adm.el('td', money(s.net), 'py-net'));
+      const a = adm.el('td'); const bs = adm.el('div', '', 'py-btns');
+      const cfg = adm.el('button', 'ตั้งค่า', 'xdel'); cfg.type = 'button'; cfg.onclick = () => cfgDlg(s);
+      const it = adm.el('button', 'รายการ', 'xdel'); it.type = 'button'; it.onclick = () => itemsDlg(s.staff_id);
+      const sl = adm.el('button', 'สลิป', 'xdel'); sl.type = 'button'; sl.onclick = () => printSlips([s]);
+      bs.append(cfg, it, sl); a.append(bs); tr.append(a); t.append(tr);
+    }
+    const f = adm.el('tfoot'); const fr = adm.el('tr'); fr.append(adm.el('td', 'รวมทุกคน'), adm.el('td', money(tg)), adm.el('td', money(td)), adm.el('td', money(tn)), adm.el('td')); f.append(fr); t.append(f);
+    wrap.append(t); host.append(wrap);
+  }
+  async function load() {
+    const r = await adm.call('/pay/summary', { period });
+    if (!r.ok) { $('pyList').textContent = 'โหลดไม่สำเร็จ'; return; }
+    data = r.d; draw();
+  }
+
+  function cfgDlg(s: Slip) {
+    adm.edit('ตั้งค่าจ้าง: ' + s.name, [
+      { name: 'pay_type', label: 'ประเภทค่าจ้าง', value: s.pay_type, options: [{ v: 'month', t: 'รายเดือน' }, { v: 'day', t: 'รายวัน' }, { v: 'hour', t: 'รายชั่วโมง' }] },
+      { name: 'rate', label: 'อัตรา (บาท ต่อเดือน/วัน/ชั่วโมง ตามประเภท)', value: String(s.rate || ''), type: 'number', step: 'any', required: true },
+      { name: 'sso', label: 'หักประกันสังคม', value: (s as any).sso === false ? '0' : '1', options: [{ v: '1', t: 'หัก 5% (ไม่เกิน 750)' }, { v: '0', t: 'ไม่หัก' }] },
+    ], async (v) => { const r = await adm.call('/pay/config', { staff_id: s.staff_id, pay_type: v.pay_type, rate: Number(v.rate), sso: v.sso === '1' }); if (!r.ok) return 'ข้อมูลไม่ถูกต้อง'; await load(); return ''; });
+  }
+
+  function itemsDlg(id: number) {
+    document.getElementById('pyDlg')?.remove();
+    const s = data!.slips.find((x) => x.staff_id === id)!;
+    const dlg = document.createElement('dialog'); dlg.className = 'adm-dlg py-dlg'; dlg.id = 'pyDlg';
+    dlg.append(adm.el('h3', `รายการเงินเดือน: ${s.name} · ${monthTitle(period)}`));
+    const closed = data!.closed;
+    if (closed) dlg.append(adm.el('p', 'งวดนี้ปิดแล้ว แก้ไขไม่ได้ (กด "เปิดงวดอีกครั้ง" ก่อน)', 'status'));
+    const msg = adm.el('p', '', 'status');
+    const refresh = async () => { await load(); itemsDlg(id); (document.getElementById('pyDlg') as HTMLDialogElement).showModal?.(); };
+    // OT hours
+    dlg.append(adm.el('h4', `ชั่วโมง OT (ระบบคำนวณได้ ${s.stats.otAuto} ชม.)`));
+    const of = document.createElement('form'); of.className = 'row2';
+    const oi = document.createElement('input'); oi.type = 'number'; oi.step = 'any'; oi.min = '0'; oi.value = String(s.stats.otHours); oi.disabled = closed;
+    const ob = adm.el('button', 'บันทึก OT', 'btn'); ob.type = 'submit'; ob.disabled = closed;
+    of.append(oi, ob);
+    of.onsubmit = async (e) => { e.preventDefault(); const r = await adm.call('/pay/ot', { staff_id: id, period, hours: oi.value === '' ? null : Number(oi.value) }); if (!r.ok) { msg.textContent = 'บันทึกไม่สำเร็จ'; return; } dlg.close(); await refresh(); };
+    dlg.append(of);
+    // manual items
+    dlg.append(adm.el('h4', 'เงินเพิ่ม / เงินหักอื่นๆ ของเดือนนี้'));
+    if (!s.adj.length) dlg.append(adm.el('p', 'ยังไม่มีรายการ', 'sub'));
+    for (const a of s.adj) {
+      const it = adm.el('div', '', 'it'); it.append(adm.el('span', `${a.kind === 'add' ? '＋' : '－'} ${a.label}`), adm.el('b', money(a.amount)));
+      if (!closed) { const d = adm.el('button', 'ลบ', 'xdel'); d.type = 'button'; d.onclick = async () => { await adm.call('/pay/adj/delete', { id: a.id, period }); dlg.close(); await refresh(); }; it.append(d); }
+      dlg.append(it);
+    }
+    if (!closed) {
+      const f = document.createElement('form');
+      const kind = document.createElement('select'); for (const [v, t] of [['add', 'เงินเพิ่ม (ค่ากะ ค่าตำแหน่ง โบนัส)'], ['deduct', 'เงินหัก (เบิกล่วงหน้า ภาษี อื่นๆ)']]) { const o = adm.el('option', t); o.value = v; kind.append(o); }
+      const label = document.createElement('input'); label.placeholder = 'ชื่อรายการ เช่น ค่ากะดึก'; label.required = true; label.maxLength = 60;
+      const amt = document.createElement('input'); amt.type = 'number'; amt.step = 'any'; amt.min = '0.01'; amt.placeholder = 'จำนวนเงิน (บาท)'; amt.required = true;
+      const add = adm.el('button', 'เพิ่มรายการ', 'btn gold'); add.type = 'submit';
+      f.append(kind, label, amt, add);
+      f.onsubmit = async (e) => { e.preventDefault(); const r = await adm.call('/pay/adj', { staff_id: id, period, kind: kind.value, label: label.value, amount: Number(amt.value) }); if (!r.ok) { msg.textContent = 'ข้อมูลไม่ถูกต้อง'; return; } dlg.close(); await refresh(); };
+      dlg.append(f);
+    }
+    dlg.append(msg);
+    const row = adm.el('div', '', 'adm-dlg-act'); const x = adm.el('button', 'ปิด', 'btn'); x.type = 'button'; x.onclick = () => dlg.close(); row.append(x); dlg.append(row);
+    dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+  }
+
+  function csv() {
+    if (!data) return;
+    const esc = (v: unknown) => '"' + String(v).replace(/"/g, '""') + '"';
+    const head = ['พนักงาน', 'ตำแหน่ง', 'ประเภท', 'อัตรา', 'วันมา', 'สาย(นาที)', 'ขาด(วัน)', 'ลา(วัน)', 'OT(ชม.)', 'รายได้รวม', 'ประกันสังคม', 'รายการหักรวม', 'รับสุทธิ'];
+    const rows = data.slips.map((s) => [s.name, s.role, TYPE_TH[s.pay_type], s.rate, s.stats.present, s.stats.lateMin, s.stats.absent, s.stats.leave, s.stats.otHours, s.gross, s.deductions.filter((d) => d.label.startsWith('ประกันสังคม')).reduce((t, d) => t + d.amount, 0), s.totalDeduct, s.net]);
+    const text = '﻿' + [head, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = `payroll-${period}.csv`; document.body.append(a); a.click(); a.remove();
+  }
+
+  adm.ready(() => {
+    $('pyPrev').onclick = () => { period = shift(period, -1); load(); };
+    $('pyNext').onclick = () => { period = shift(period, 1); load(); };
+    $('pyToday').onclick = () => { period = bkk().toISOString().slice(0, 7); load(); };
+    $('pyCsv').onclick = csv;
+    $('pyPrintAll').onclick = () => data?.slips.length && printSlips(data.slips);
+    $('pyClose').onclick = async () => {
+      if (!data) return;
+      if (data.closed) { if (!confirm('เปิดงวดอีกครั้ง? สลิปที่ปิดไว้จะถูกลบ และพนักงานจะไม่เห็นสลิปจนกว่าจะปิดงวดใหม่')) return; await adm.call('/pay/reopen', { period }); }
+      else { if (!confirm(`ปิดงวด ${monthTitle(period)}? ตัวเลขจะถูกล็อกและพนักงานเห็นสลิปของตัวเอง`)) return; const r = await adm.call('/pay/close', { period }); if (!r.ok) alert('ปิดงวดไม่สำเร็จ'); }
+      load();
+    };
+    load();
+  });
+</script>

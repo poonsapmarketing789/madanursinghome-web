@@ -1,0 +1,56 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="โพสิชั่นการเข้าถึง" need="roles">
+  <p class="hint">โพสิชั่นกำหนดว่าเจ้าหน้าที่แต่ละคนทำอะไรได้บ้าง ทุกคนที่เข้าสู่ระบบดูหน้าบัญชีได้ โพสิชั่น "ผู้ดูแลระบบ" แก้ไขหรือลบไม่ได้</p>
+  <form id="fRole" class="visit adm-card narrow">
+    <h3>สร้างโพสิชั่นใหม่</h3>
+    <label>ชื่อโพสิชั่น<input name="name" required maxlength="40" placeholder="เช่น ผู้ช่วยพยาบาล" /></label>
+    <div class="perm-grid" id="newPerms"></div>
+    <button class="btn gold" type="submit">สร้างโพสิชั่น</button>
+    <p class="status" id="rMsg" role="status"></p>
+  </form>
+  <h3>โพสิชั่นทั้งหมด</h3>
+  <div id="roleList" class="adm-list"></div>
+</AdminShell>
+<script>
+  const adm = (window as any).adm;
+  let PERMS: string[] = [];
+  const permBoxes = (host: HTMLElement, on: string[], disabled = false) => {
+    host.textContent = '';
+    for (const p of PERMS) {
+      const l = adm.el('label'); const i = document.createElement('input'); i.type = 'checkbox'; i.value = p; i.checked = on.includes(p); i.disabled = disabled;
+      l.append(i, adm.permLabels[p] || p); host.append(l);
+    }
+  };
+  const picked = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value);
+  async function draw() {
+    const r = await adm.call('/roles'); PERMS = r.d.perms;
+    permBoxes(document.getElementById('newPerms')!, []);
+    const list = document.getElementById('roleList')!; list.textContent = '';
+    for (const x of r.d.roles) {
+      const c = adm.el('div', '', 'visit adm-card');
+      c.append(adm.el('b', x.name), ' ', adm.el('span', `${x.users} คน`, 'tag'));
+      const host = adm.el('div', '', 'perm-grid'); permBoxes(host, x.perms, !!x.builtin); c.append(host);
+      if (!x.builtin) {
+        const name = document.createElement('input'); name.value = x.name; name.maxLength = 40; name.setAttribute('aria-label', 'ชื่อโพสิชั่น');
+        const save = adm.el('button', 'บันทึก', 'xdel'); save.type = 'button';
+        save.onclick = async () => { const s = await adm.call('/role', { id: x.id, name: name.value, perms: picked(host) }); save.textContent = s.ok ? 'บันทึกแล้ว' : 'ไม่สำเร็จ'; };
+        const del = adm.el('button', 'ลบ', 'xdel'); del.type = 'button';
+        del.onclick = async () => { if (!confirm('ลบโพสิชั่น ' + x.name + ' ?')) return; const s = await adm.call('/role/delete', { id: x.id }); if (!s.ok && s.d.error === 'in_use') alert('มีเจ้าหน้าที่ใช้โพสิชั่นนี้อยู่ ย้ายโพสิชั่นก่อนลบ'); draw(); };
+        c.insertBefore(name, host); c.append(save, ' ', del);
+      }
+      list.append(c);
+    }
+  }
+  adm.ready(() => {
+    draw();
+    document.getElementById('fRole')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement;
+      const r = await adm.call('/role', { name: new FormData(f).get('name'), perms: picked(document.getElementById('newPerms')!) });
+      document.getElementById('rMsg')!.textContent = r.ok ? 'สร้างแล้ว' : r.d.error === 'name_taken' ? 'ชื่อนี้ถูกใช้แล้ว' : 'ไม่สำเร็จ';
+      if (r.ok) { f.reset(); draw(); }
+    });
+  });
+</script>

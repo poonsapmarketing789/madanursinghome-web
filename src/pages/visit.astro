@@ -1,0 +1,19 @@
+---
+import { u } from '../data/site';
+import Base from '../layouts/Base.astro';
+import VisitForm from '../components/VisitForm.astro';
+const steps = ['กรอกฟอร์มด้านล่าง', 'ทีมงานโทรกลับเพื่อยืนยันวันและเวลา', 'เข้าเยี่ยมชมศูนย์'];
+---
+<Base title="นัดเยี่ยมชม" description="นัดเยี่ยมชม MADA Nursinghome ศูนย์ดูแลผู้สูงอายุ กรอกฟอร์มสั้น ๆ ทีมงานโทรกลับเพื่อยืนยันวันและเวลา">
+  <section class="pagehead">
+    <div class="wrap">
+      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › นัดเยี่ยมชม</p>
+      <span class="eyebrow">Book a visit</span>
+      <h1>นัดเยี่ยมชม</h1>
+      <ol class="steps">
+        {steps.map((s, i) => (<li><span>{i + 1}</span>{s}</li>))}
+      </ol>
+      <div class="narrow"><VisitForm /></div>
+    </div>
+  </section>
+</Base>

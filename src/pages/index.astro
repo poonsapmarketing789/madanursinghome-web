@@ -3,13 +3,15 @@ import Icon from '../components/Icon.astro';
 import { u } from '../data/site';
 import Base from '../layouts/Base.astro';
 import { Image } from 'astro:assets';
-import { site, highlights, programs, services, gallery } from '../data/site';
+import Slider from '../components/Slider.astro';
+import { site, strengths, rooms, programs, ambience } from '../data/site';
 import { photo } from '../data/photos';
+const picon: Record<string, 'people' | 'bed' | 'accessibility' | 'puzzle' | 'medkit'> = { 'elderly-care': 'people', 'bedridden-care': 'bed', 'stroke-paralysis-care': 'accessibility', 'alzheimers-care': 'puzzle', 'post-surgery-care': 'medkit' };
 const price = site.priceFrom.toLocaleString('th-TH');
 ---
 <Base
-  title="MADA Nursinghome ศูนย์ดูแลผู้สูงอายุและผู้ป่วยติดเตียง พาน เชียงราย"
-  description={`ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง อ.พาน จ.เชียงราย ดูแลโดยทีมแพทย์และพยาบาล เริ่มต้น ${price} บาท/เดือน โทร ${site.phones[0].display}`}
+  title="MADA Nursinghome ศูนย์ดูแลผู้สูงอายุและผู้ป่วยติดเตียง 2 สาขา พาน เชียงราย · สันทราย เชียงใหม่"
+  description={`ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง 2 สาขา พาน เชียงราย และสันทราย เชียงใหม่ ดูแลโดยทีมแพทย์และพยาบาล เริ่มต้น ${price} บาท/เดือน โทร ${site.phones[0].display}`}
 >
   <section class="hero">
     <div class="bg"><Image src={photo('lounge-wide')} alt="" widths={[800, 1400]} sizes="100vw" loading="eager" /></div>
@@ -17,9 +19,10 @@ const price = site.priceFrom.toLocaleString('th-TH');
       <span class="eyebrow">Welcome to</span>
       <h1>MADA Nursinghome</h1>
       <p class="sub">บ้านพักที่อบอุ่น สำหรับผู้ที่เรารัก</p>
+      <span class="orn" aria-hidden="true"></span>
       <p>{site.tagline} เปิดให้บริการดูแลผู้ป่วยใน โดยทีมแพทย์และพยาบาลผู้เชี่ยวชาญ</p>
       <div class="btn-row">
-        <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชมศูนย์</a>
+        <a class="btn ghost" href={u('/visit/')}>นัดเยี่ยมชม</a>
       </div>
     </div>
   </section>
@@ -29,92 +32,167 @@ const price = site.priceFrom.toLocaleString('th-TH');
       <div class="box">
         <div class="cell"><div class="k">ราคาเริ่มต้น</div><div class="v">{price} บาท/เดือน</div></div>
         <div class="cell"><div class="k">ห้องพัก</div><div class="v">ห้อง VIP · ห้องรวม</div></div>
-        <div class="cell"><div class="k">ที่ตั้ง</div><div class="v">อ.พาน จ.เชียงราย</div></div>
+        <div class="cell"><div class="k">ที่ตั้ง 2 สาขา</div><div class="v branches"><a href={site.maps[0].url}><Icon name="pin" />พาน เชียงราย</a><a href={site.maps[1].url}><Icon name="pin" />สันทราย เชียงใหม่</a></div></div>
       </div>
     </div>
   </div>
 
-  <section>
-    <div class="wrap two">
-      <div>
-        <span class="eyebrow">เกี่ยวกับเรา</span>
+  <section id="about">
+    <div class="wrap">
+      <div class="head center">
+        <span class="eyebrow">เกี่ยวกับเรา · จุดเด่นของเรา</span>
         <h2>ที่พักผ่อนร่มรื่น ดูแลใกล้ชิดเหมือนครอบครัว</h2>
-        <p>ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง ดูแลโดยทีมแพทย์และพยาบาลผู้เชี่ยวชาญ เรามุ่งเน้นให้ทุกคนอาศัยอยู่ในที่ที่สะดวกสบายร่มรื่น มีสวนและน้ำตกไว้พักผ่อน มีสังคมและเพื่อน และได้รับการดูแลอย่างใกล้ชิดจากพยาบาลและผู้ช่วยพยาบาล</p>
-        <ul class="chips" style="margin-top:22px">{highlights.map((h) => <li>{h}</li>)}</ul>
+        <p>ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง ดูแลโดยทีมแพทย์และพยาบาลผู้เชี่ยวชาญ</p>
       </div>
-      <Image class="arch" src={photo('lounge')} alt="ห้องนั่งเล่นส่วนกลาง แสงธรรมชาติ พื้นไม้อบอุ่น" widths={[500, 800]} sizes="(min-width:800px) 480px, 100vw" />
+      <div class="agroups">
+        {strengths.map((g) => (
+          <article class="agroup">
+            <h3><span class="aicon"><Icon name={g.icon as 'heart' | 'home' | 'sparkle'} /></span>{g.title}</h3>
+            <ul>
+              {g.items.map(([t, d]) => (<li><b>{t}</b><span>{d}</span></li>))}
+            </ul>
+          </article>
+        ))}
+      </div>
+      <div class="two about-end">
+        <blockquote class="about-quote">
+          <span class="qmark" aria-hidden="true">“</span>
+          <p>เรามุ่งเน้นให้ทุกคนอาศัยอยู่ในที่ที่สะดวกสบาย ร่มรื่น มีสังคมและเพื่อน และได้รับการดูแลอย่างใกล้ชิดจากพยาบาลและผู้ช่วยพยาบาล</p>
+          <span class="qline" aria-hidden="true"></span>
+        </blockquote>
+        <div class="frame"><Image class="arch" src={photo('lounge')} alt="ห้องนั่งเล่นส่วนกลาง แสงธรรมชาติ พื้นไม้อบอุ่น" widths={[500, 800]} sizes="(min-width:800px) 480px, 100vw" /></div>
+      </div>
     </div>
   </section>
 
-  <section class="alt">
+  <section>
     <div class="wrap">
       <div class="head center">
         <span class="eyebrow">Programs</span>
         <h2>โปรแกรมการดูแล</h2>
         <p>เลือกโปรแกรมที่เหมาะกับความต้องการของผู้ป่วยและครอบครัว</p>
       </div>
-      <div class="grid">
-        {programs.map((p, i) => (
-          <article class="card">
-            <span class="num">{String(i + 1).padStart(2, '0')}</span>
-            <h3>{p.title}</h3>
-            <p>{p.short}</p>
-            <a class="more" href={u(`/services/${p.slug}/`)}>อ่านรายละเอียด</a>
+      <div class="grid pgrid">
+        {programs.map((p) => (
+          <article class="card progcard">
+            <h3><span class="aicon"><Icon name={picon[p.slug]} /></span>{p.title}</h3>
+            <div class="pbody">
+              <p>{p.short}</p>
+              <a class="more" href={u(`/services/${p.slug}/`)}>อ่านรายละเอียด</a>
+            </div>
           </article>
         ))}
       </div>
     </div>
   </section>
 
-  <section>
-    <div class="wrap two">
-      <Image class="arch" src={photo('shared-room-1')} alt="ห้องรวม เตียงปรับระดับได้พร้อมสัญญาณเรียกพยาบาล" widths={[500, 800]} sizes="(min-width:800px) 480px, 100vw" />
-      <div>
-        <span class="eyebrow">Rooms &amp; Price</span>
-        <h2>ห้องพักและราคา</h2>
-        <p class="price">{price} <small>บาท/เดือน เป็นต้นไป</small></p>
-        <p>{site.priceIncludes}</p>
-        <p class="note">ราคาจริงขึ้นอยู่กับประเภทห้องและอาการของผู้ป่วย โปรดโทรสอบถามเพื่อประเมินค่าบริการ</p>
-        <div class="btn-row"><a class="btn ghost" href={u('/rooms/')}>ดูห้องพักและราคา</a></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="cream">
+  <section id="rooms">
     <div class="wrap">
       <div class="head center">
-        <span class="eyebrow">Services</span>
-        <h2>บริการของเรา</h2>
+        <span class="eyebrow">Rooms</span>
+        <h2>ห้องพัก</h2>
+        <p>เปรียบเทียบประเภทห้องได้ในที่เดียว</p>
       </div>
-      <div class="grid">
-        {services.map((s) => (<article class="card"><h3>{s.title}</h3><p>{s.text}</p></article>))}
+      <div class="roomtypes">
+        {rooms.types.map((r) => (
+          <article class="roomcard">
+            <div class="roompics">
+              <Slider label={`ภาพ${r.name}`} items={r.photos.map((p) => ({ src: photo(p.file), alt: p.alt }))} />
+              {r.placeholder && <span class="sample">ภาพตัวอย่าง</span>}
+            </div>
+            <h3>{r.name}</h3>
+            <p>{r.text}</p>
+          </article>
+        ))}
+      </div>
+      <div class="cmpwrap">
+        <table class="cmp">
+          <caption class="sr">เปรียบเทียบห้องรวมและห้อง VIP</caption>
+          <thead><tr><th scope="col">สิ่งที่ได้รับ</th>{rooms.types.map((r) => (<th scope="col">{r.name}</th>))}</tr></thead>
+          <tbody>
+            {rooms.rows.map(([label, ...cells]) => (
+              <tr><th scope="row">{label}</th>{cells.map((c) => (<td>{c === '✓' ? <span class="yes" aria-label="มี">✓</span> : <span class="ask">{c}</span>}</td>))}</tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   </section>
 
   <section>
     <div class="wrap">
-      <div class="head">
+      <div class="head center">
         <span class="eyebrow">Gallery</span>
         <h2>บรรยากาศภายในศูนย์</h2>
       </div>
-      <div class="gallery feature">
-        {gallery.slice(0, 5).map((g, i) => (<Image src={photo(g.file)} alt={g.alt} widths={i === 0 ? [700, 1100] : [400, 700]} sizes={i === 0 ? '(min-width:760px) 66vw, 100vw' : '(min-width:760px) 33vw, 50vw'} />))}
-      </div>
-      <div class="btn-row"><a class="btn ghost" href={u('/gallery/')}>ดูรูปทั้งหมด</a></div>
+      <Slider label="ภาพบรรยากาศภายในศูนย์" ratio="16 / 10" items={ambience.map((p) => ({ src: photo(p.file), alt: p.alt }))} />
     </div>
   </section>
 
-  <section class="band">
-    <div class="wrap">
-      <span class="eyebrow">Visit us</span>
-      <h2>บริหารงานโดยทีมสหวิชาชีพผู้เชี่ยวชาญ</h2>
-      <p>ทำงานร่วมกับพยาบาลและผู้ช่วยพยาบาลที่มีประสบการณ์ด้านการดูแลผู้สูงอายุและผู้ป่วย ยินดีให้เข้าเยี่ยมชมศูนย์ก่อนตัดสินใจ</p>
-      <div class="btn-row">
-        <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a>
-        {site.lineUrl && <a class="btn line" href={site.lineUrl}><Icon name="line" />ทัก LINE</a>}
-        <a class="btn ghost" href={u('/contact/')}>วิธีเดินทางและนัดเยี่ยมชม</a>
+  <section class="band team">
+    <div class="wrap team-grid">
+      <div class="team-pic">
+        <Image src={photo('photo-08')} alt="ทีมพยาบาลและผู้ช่วยพยาบาล MADA Nursinghome" widths={[600, 900, 1200]} sizes="(min-width:900px) 560px, 100vw" loading="lazy" />
+      </div>
+      <div class="team-txt">
+        <span class="eyebrow">Our team</span>
+        <h2>บริหารงานโดย<span style="white-space:nowrap">ทีมสหวิชาชีพ</span><span style="white-space:nowrap">ผู้เชี่ยวชาญ</span></h2>
+        <p>ทำงานร่วมกับพยาบาลและผู้ช่วยพยาบาลที่มีประสบการณ์ด้านการดูแลผู้สูงอายุและผู้ป่วย ยินดีให้เข้าเยี่ยมชมศูนย์ก่อนตัดสินใจ</p>
       </div>
     </div>
   </section>
 </Base>
+<style is:global>
+  .pgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
+  .pgrid > .card { flex: 0 0 calc((100% - 48px) / 3); max-width: calc((100% - 48px) / 3); }
+  @media (max-width: 900px) { .pgrid > .card { flex-basis: calc((100% - 24px) / 2); max-width: calc((100% - 24px) / 2); } }
+  @media (max-width: 620px) { .pgrid > .card { flex-basis: 100%; max-width: 100%; } }
+  .team-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 44px; align-items: center; text-align: left; }
+  .team-pic { background: #fff; border: 3px solid var(--gold-2); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 44px rgba(0, 0, 0, .35); }
+  .team-pic img { display: block; width: 100%; aspect-ratio: 800 / 345; object-fit: cover; object-position: center bottom; }
+  .band.team h2::after { margin-left: 0; margin-right: 0; }
+  .band.team p { margin: 0; max-width: none; }
+  @media (max-width: 800px) { .team-grid { grid-template-columns: 1fr; gap: 26px; } .team-pic { margin: 0 -8px; } .team-pic img { aspect-ratio: 800 / 400; object-position: 48% bottom; } .band.team { padding: 56px 0; } }
+  .agroups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 8px 0 56px; }
+  .agroup { background: var(--paper); border: 1px solid var(--gold-soft); border-radius: 10px; padding: 0 0 8px; position: relative; overflow: hidden; box-shadow: 0 2px 10px rgba(59, 34, 87, .06); }
+  .agroup h3 { margin: 0; padding: 16px 22px; display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, var(--deep), #3d1a82); color: #fff; border-bottom: 3px solid var(--gold); }
+  .agroup .aicon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: var(--deep); display: grid; place-items: center; font-size: 1.25rem; }
+  .agroup ul { list-style: none; margin: 0; padding: 6px 24px 4px; }
+  .agroup li { position: relative; padding: 14px 0 14px 34px; border-top: 1px solid var(--line); }
+  .agroup li:first-child { border-top: 0; }
+  .agroup li::before { content: '✓'; position: absolute; left: 0; top: 14px; width: 24px; height: 24px; border-radius: 50%; background: var(--deep); color: #fff; font-size: .8rem; font-weight: 700; display: grid; place-items: center; }
+  .agroup li b, .agroup li span { text-wrap: balance; }
+  .agroup li b { display: block; font-weight: 600; color: var(--ink-strong); }
+  .agroup li span { display: block; color: var(--muted); font-size: .95rem; margin-top: 2px; }
+  @media (max-width: 900px) { .agroups { grid-template-columns: 1fr; margin-bottom: 36px; } }
+  .about-quote { margin: 0; padding: 0; text-align: center; }
+  .about-quote .qmark { display: block; font-family: var(--serif); font-size: 5rem; line-height: .6; height: 38px; color: var(--gold); }
+  .about-quote p { margin: 0 auto; max-width: 30rem; font-family: var(--serif); font-size: clamp(1.35rem, 5.2vw, 1.85rem); line-height: 1.7; font-weight: 600; color: var(--deep); text-wrap: balance; }
+  .about-quote .qline { display: block; width: 64px; height: 3px; margin: 22px auto 0; border-radius: 2px; background: linear-gradient(90deg, var(--gold), var(--gold-2)); }
+  @media (max-width: 800px) { .about-end { text-align: center; } }
+  .roomtypes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin: 24px 0 24px; }
+  .roomcard { background: var(--paper); border: 1px solid var(--gold-soft); border-radius: 8px; overflow: hidden; }
+  .roompics { position: relative; padding: 12px 12px 0; }
+  .roompics .slider { max-width: none; }
+  .roompics .sample { position: absolute; top: 24px; left: 24px; padding: 4px 12px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .85rem; pointer-events: none; z-index: 2; }
+  .roomcard h3 { margin: 20px 22px 4px; }
+  .roomcard p { margin: 0 22px 22px; color: var(--muted); }
+  .cmpwrap { overflow-x: auto; border: 1px solid var(--gold-soft); border-radius: 8px; background: var(--paper); }
+  .cmp { width: 100%; border-collapse: collapse; min-width: 320px; }
+  .cmp th, .cmp td { padding: 14px 16px; text-align: center; border-top: 1px solid var(--line); }
+  .cmp thead th { border-top: 0; background: var(--deep); color: #fff; font-weight: 600; }
+  .cmp tbody th { text-align: left; font-weight: 500; color: var(--ink-strong); }
+  .cmp tbody tr:nth-child(even) { background: rgba(0, 0, 0, .02); }
+  .cmp .yes { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--deep); color: #fff; font-size: .85rem; font-weight: 700; }
+  .cmp .ask { color: var(--muted); font-size: .9rem; }
+  .cmpnote { text-align: center; margin: 18px 0 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (max-width: 700px) { .roomtypes { grid-template-columns: 1fr; } .cmp th, .cmp td { padding: 12px 10px; font-size: .95rem; } }
+  .card.progcard { padding: 0; overflow: hidden; background: #fff; border-color: var(--line); }
+  .card.progcard::before { display: none; }
+  .card.progcard h3 { margin: 0; padding: 16px 22px; display: flex; align-items: center; gap: 12px; background: var(--deep); color: #fff !important; border-bottom: 3px solid var(--gold-2); text-wrap: balance; }
+  .progcard .aicon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--gold-2); color: var(--deep-2); display: grid; place-items: center; font-size: 1.25rem; }
+  .progcard .pbody { padding: 20px 24px 24px; }
+  .card.progcard .pbody p { color: #3a2a5c; text-wrap: balance; }
+  .card.progcard .more { color: var(--deep); font-weight: 600; }
+</style>

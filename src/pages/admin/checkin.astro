@@ -1,0 +1,136 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="ลงเวลาทำงาน" eyebrow="Time clock">
+  <div id="ckBody"><p class="sub">กำลังโหลด…</p></div>
+  <input type="file" id="ckCam" accept="image/*" capture="user" hidden />
+</AdminShell>
+<style is:global>
+  .ck-card { text-align: center; }
+  .ck-clock { font-size: 2.6rem; font-weight: 700; color: var(--deep); line-height: 1.1; }
+  .ck-date { color: var(--muted); margin-bottom: 8px; }
+  .ck-meta { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 16px; padding: 0; list-style: none; }
+  .ck-meta li { padding: 4px 12px; border-radius: 999px; background: var(--cream-2); border: 1px solid var(--gold-soft); font-size: .92rem; }
+  .ck-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+  .ck-btns .btn { padding: 18px 10px; font-size: 1.15rem; }
+  .ck-btns .btn[disabled] { opacity: .4; }
+  .ck-msg { min-height: 1.4em; font-weight: 600; }
+  .ck-msg.err { color: #b3261e; }
+  .ck-msg.ok { color: #1b6e3a; }
+  .ck-hist { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .ck-hist th, .ck-hist td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  .ck-late { color: #b3261e; font-weight: 600; }
+  .ck-note { text-align: left; font-size: .9rem; color: var(--muted); }
+</style>
+<script>
+  const adm = (window as any).adm;
+  const root = document.getElementById('ckBody')!;
+  const cam = document.getElementById('ckCam') as HTMLInputElement;
+  let st: any = null;
+  let pending: 'in' | 'out' = 'in';
+  const hhmm = (t: number) => new Date(t * 1000).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
+  const dthai = (day: string) => new Date(day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { dateStyle: 'medium' });
+  const ERR: Record<string, string> = {
+    outside: 'คุณอยู่นอกพื้นที่ทำงาน', low_accuracy: 'สัญญาณ GPS ไม่แม่นยำพอ ออกไปที่โล่งแล้วลองใหม่', stale_fix: 'ตำแหน่งเก่าเกินไป กรุณาลองใหม่',
+    already: 'ลงเวลานี้ไปแล้ววันนี้', no_in: 'ยังไม่ได้ลงเวลาเข้างานวันนี้', selfie: 'รูปถ่ายไม่ถูกต้อง ลองถ่ายใหม่', consent: 'กรุณายอมรับเงื่อนไขก่อน',
+    no_site: 'ยังไม่ได้กำหนดสถานที่ทำงานให้คุณ ติดต่อผู้ดูแล', invalid: 'ข้อมูลไม่ถูกต้อง',
+  };
+
+  function resize(file: File): Promise<string> {
+    return new Promise((res, rej) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 320 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.6));
+      };
+      img.onerror = () => rej(new Error('img'));
+      img.src = url;
+    });
+  }
+  const locate = () => new Promise<GeolocationPosition>((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('nogeo'));
+    navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+
+  function setMsg(t: string, cls = '') { const m = document.getElementById('ckMsg'); if (m) { m.textContent = t; m.className = 'ck-msg ' + cls; } }
+
+  async function punch(selfie: string) {
+    setMsg('กำลังหาตำแหน่ง GPS…');
+    let pos: GeolocationPosition;
+    try { pos = await locate(); } catch (e: any) { setMsg(e?.code === 1 ? 'ไม่ได้รับอนุญาตใช้ตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์' : 'หาตำแหน่งไม่ได้ ลองใหม่ในที่โล่ง', 'err'); return; }
+    setMsg('กำลังบันทึก…');
+    const r = await adm.call('/att/punch', { kind: pending, lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, fix_at: pos.timestamp, selfie });
+    if (!r.ok) {
+      const e = r.d.error;
+      setMsg((ERR[e] || 'บันทึกไม่สำเร็จ') + (e === 'outside' ? ` (ห่าง ${r.d.distance} ม. จากรัศมี ${r.d.radius} ม.)` : e === 'low_accuracy' ? ` (คลาดเคลื่อน ${r.d.accuracy} ม.)` : ''), 'err'); return;
+    }
+    await load();
+    setMsg(`${pending === 'in' ? 'เข้างาน' : 'ออกงาน'}เวลา ${hhmm(r.d.at)} เรียบร้อย` + (r.d.late ? ` (สาย ${r.d.late} นาที)` : ''), 'ok');
+  }
+  cam.onchange = async () => {
+    const f = cam.files?.[0]; cam.value = ''; if (!f) return;
+    try { await punch(await resize(f)); } catch { setMsg('อ่านรูปไม่สำเร็จ ลองถ่ายใหม่', 'err'); }
+  };
+  const start = (k: 'in' | 'out') => { pending = k; setMsg('กรุณาถ่ายรูปเซลฟี่เพื่อยืนยันตัวตน'); cam.click(); };
+
+  function draw() {
+    root.textContent = '';
+    if (st.noStaff) { root.append(adm.el('div', 'บัญชีหลัก (admin) ไม่มีเวลาทำงาน กรุณาเข้าสู่ระบบด้วยบัญชีเจ้าหน้าที่ของตนเอง', 'visit adm-card')); return; }
+    if (!st.consent) {
+      const c = adm.el('div', '', 'visit adm-card');
+      c.append(adm.el('h3', 'ข้อตกลงการลงเวลาด้วย GPS'));
+      c.append(adm.el('p', 'ระบบจะเก็บตำแหน่ง GPS รูปเซลฟี่ และเวลา เฉพาะตอนที่คุณกดเข้างานหรือออกงาน เพื่อใช้ตรวจสอบการเข้างานเท่านั้น ข้อมูลเห็นได้เฉพาะผู้ดูแลที่มีสิทธิ์ ระบบไม่ติดตามตำแหน่งของคุณตลอดเวลา', 'ck-note'));
+      const b = adm.el('button', 'ฉันยอมรับ', 'btn gold'); b.type = 'button';
+      b.onclick = async () => { await adm.call('/att/consent', {}); load(); };
+      c.append(b); root.append(c); return;
+    }
+    const c = adm.el('div', '', 'visit adm-card ck-card');
+    const clock = adm.el('div', '', 'ck-clock'); const date = adm.el('div', '', 'ck-date');
+    const tick = () => { const n = new Date(); clock.textContent = n.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit' }); date.textContent = n.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'full' }); };
+    tick(); const iv = setInterval(() => { if (!clock.isConnected) clearInterval(iv); else tick(); }, 1000);
+    c.append(clock, date);
+    const meta = adm.el('ul', '', 'ck-meta');
+    meta.append(adm.el('li', st.shift.off ? 'วันนี้ตามตารางเป็นวันหยุด' : (st.shift.name ? st.shift.name + ' ' : 'กะ ') + st.shift.start + '–' + st.shift.end));
+    meta.append(adm.el('li', st.site ? 'สถานที่: ' + st.site : 'ยังไม่กำหนดสถานที่'));
+    c.append(meta);
+    if (!st.ready) { c.append(adm.el('p', 'ผู้ดูแลยังไม่ได้กำหนดสถานที่ทำงานและกะให้คุณ จึงยังลงเวลาไม่ได้', 'ck-msg err')); root.append(c); }
+    else {
+      const todays = st.records.filter((x: any) => x.day === st.today).sort((a: any, b: any) => a.at - b.at);
+      const lastP = todays[todays.length - 1];
+      const tin = todays.find((x: any) => x.kind === 'in');
+      const inside = lastP?.kind === 'in'; // currently clocked in
+      const onLeave = st.leaves.find((x: any) => x.day === st.today);
+      if (onLeave) c.append(adm.el('p', 'วันนี้บันทึกเป็น ' + onLeave.type, 'ck-msg'));
+      const row = adm.el('div', '', 'ck-btns');
+      const bi = adm.el('button', lastP && !inside ? 'เข้างานอีกรอบ' : inside ? 'เข้างานแล้ว ' + hhmm(lastP.at) : 'เข้างาน', 'btn gold'); bi.type = 'button'; bi.disabled = inside;
+      const bo = adm.el('button', 'ออกงาน' + (lastP && !inside ? ' แล้ว ' + hhmm(lastP.at) : ''), 'btn'); bo.type = 'button'; bo.disabled = !inside;
+      bi.onclick = () => start('in'); bo.onclick = () => start('out');
+      row.append(bi, bo); c.append(row);
+      if (todays.length) c.append(adm.el('p', 'วันนี้: ' + todays.map((x: any) => (x.kind === 'in' ? 'เข้า ' : 'ออก ') + hhmm(x.at)).join(' · '), 'ck-note'));
+      if (tin && tin.late_min > st.grace) c.append(adm.el('p', `วันนี้เข้างานสาย ${tin.late_min} นาที`, 'ck-late'));
+      const m = adm.el('p', '', 'ck-msg'); m.id = 'ckMsg'; m.setAttribute('role', 'status'); c.append(m);
+      c.append(adm.el('p', 'กดปุ่ม ระบบจะให้ถ่ายเซลฟี่และอ่านตำแหน่ง GPS ต้องอยู่ในพื้นที่ทำงานจึงจะลงเวลาได้', 'ck-note'));
+      root.append(c);
+    }
+    // history
+    const byDay: Record<string, any> = {};
+    for (const r of [...st.records].sort((a: any, b: any) => a.at - b.at)) (byDay[r.day] ||= { ins: [], outs: [] })[r.kind === 'in' ? 'ins' : 'outs'].push(r);
+    const days = Object.keys(byDay).slice(0, 14);
+    if (days.length) {
+      root.append(adm.el('h3', 'ประวัติล่าสุดของฉัน'));
+      const box = adm.el('div', '', 'visit adm-card');
+      const t = adm.el('table', '', 'ck-hist');
+      const hr = adm.el('tr'); for (const h of ['วันที่', 'เข้า', 'ออก', 'หมายเหตุ']) hr.append(adm.el('th', h)); t.append(hr);
+      for (const d of days) {
+        const r = adm.el('tr'); const i = byDay[d].ins[0];
+        r.append(adm.el('td', dthai(d)), adm.el('td', byDay[d].ins.map((x: any) => hhmm(x.at)).join(', ') || '-'), adm.el('td', byDay[d].outs.map((x: any) => hhmm(x.at)).join(', ') || '-'), adm.el('td', i && i.late_min > st.grace ? `สาย ${i.late_min} น.` : '', 'ck-late'));
+        t.append(r);
+      }
+      box.append(t); root.append(box);
+    }
+  }
+  async function load() { const r = await adm.call('/att/me'); if (r.ok) { st = r.d; draw(); } }
+  adm.ready(load);
+</script>

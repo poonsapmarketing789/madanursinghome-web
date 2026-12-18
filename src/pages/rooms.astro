@@ -14,7 +14,7 @@ const price = site.priceFrom.toLocaleString('th-TH');
       <h1>ห้องพักและราคา</h1>
       <p class="price">เริ่มต้น {price} <small>บาท/เดือน</small></p>
       <p><strong>ราคานี้รวม:</strong> {site.priceIncludes}</p>
-      <p class="note">ราคาแต่ละประเภทห้องและค่าใช้จ่ายเพิ่มเติม (ถ้ามี) ขึ้นอยู่กับอาการและความต้องการของผู้ป่วย กรุณาโทรสอบถามหรือนัดเยี่ยมชมเพื่อประเมินค่าบริการ</p>
+      <p class="note">ราคาแต่ละประเภทห้องและค่าใช้จ่ายเพิ่มเติม (ถ้ามี) ขึ้นอยู่กับสาขา อาการ และความต้องการของผู้ป่วย กรุณาโทรสอบถามหรือนัดเยี่ยมชมเพื่อประเมินค่าบริการ</p>
     </div>
   </section>
   <section class="alt">
@@ -31,7 +31,7 @@ const price = site.priceFrom.toLocaleString('th-TH');
           <p>มีห้อง VIP ให้บริการ (รายละเอียดและรูปห้องกำลังจัดทำ โปรดโทรสอบถาม)</p>
         </article>
       </div>
-      <div class="btn-row"><a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a><a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a></div>
+      <div class="btn-row"><a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a><a class="btn ghost" href={u('/visit/')}>นัดเยี่ยมชม</a></div>
     </div>
   </section>
 </Base>

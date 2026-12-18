@@ -3,14 +3,21 @@ import { u, site } from '../data/site';
 const endpoint = u('/api/visit');
 ---
 <form id="visit" class="visit" method="post" action={endpoint} data-endpoint={endpoint}>
-  <h2>นัดเยี่ยมชมศูนย์</h2>
-  <p>กรอกข้อมูลสั้น ๆ ทีมงานจะโทรกลับเพื่อยืนยันวันและเวลา</p>
+  <h2>กรอกข้อมูลนัด</h2>
+  <p>กรอกข้อมูลสั้น ๆ ทีมงานจะโทรกลับเพื่อยืนยันวันและเวลานัด</p>
 
-  <label>ชื่อผู้ติดต่อ <span class="req">*</span>
+  <label>ชื่อผู้นัด <span class="req">*</span>
     <input name="name" required maxlength="80" autocomplete="name" />
   </label>
-  <label>เบอร์โทรที่ติดต่อกลับได้ <span class="req">*</span>
+  <label>เบอร์โทรสำหรับยืนยันนัด <span class="req">*</span>
     <input name="phone" type="tel" required inputmode="tel" maxlength="30" autocomplete="tel" placeholder="เช่น 081-234-5678" />
+  </label>
+  <label>สาขาที่สนใจ
+    <select name="branch">
+      <option value="">ยังไม่ระบุ / ให้ทีมแนะนำ</option>
+      <option>สาขาพาน เชียงราย</option>
+      <option>สาขาสันทราย เชียงใหม่</option>
+    </select>
   </label>
   <label>เกี่ยวข้องกับผู้ป่วยอย่างไร
     <select name="relation">
@@ -22,19 +29,18 @@ const endpoint = u('/api/visit');
       <option>อื่น ๆ</option>
     </select>
   </label>
-  <div class="row2">
-    <label>วันที่สะดวก
-      <input name="date" type="date" />
-    </label>
-    <label>ช่วงเวลา
-      <select name="time">
-        <option value="">เลือก</option>
-        <option>ช่วงเช้า</option>
-        <option>ช่วงบ่าย</option>
-        <option>ไม่เจาะจง</option>
-      </select>
-    </label>
-  </div>
+  <label>วันที่สะดวก
+    <input name="date" type="date" />
+  </label>
+  <fieldset class="slots">
+    <legend>เวลาที่สะดวก <small>(ทีมงานจะโทรยืนยันเวลาอีกครั้ง)</small></legend>
+    <div class="slot-grid">
+      {['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00'].map((t) => (
+        <label class="slot"><input type="radio" name="time" value={t} /><span>{t}</span></label>
+      ))}
+      <label class="slot wide"><input type="radio" name="time" value="ไม่เจาะจง" checked /><span>ไม่เจาะจง</span></label>
+    </div>
+  </fieldset>
   <label>อาการของผู้ป่วยโดยสังเขป (ไม่บังคับ)
     <textarea name="note" rows="3" maxlength="300" placeholder="เช่น ติดเตียง / ผู้สูงอายุที่ต้องการคนดูแล"></textarea>
   </label>
@@ -44,12 +50,13 @@ const endpoint = u('/api/visit');
   <input type="hidden" name="t" value="" />
 
   <label class="check"><input type="checkbox" name="consent" value="1" required />
-    <span>ยินยอมให้ศูนย์ใช้ข้อมูลนี้เพื่อติดต่อกลับเรื่องนัดเยี่ยมชมเท่านั้น <span class="req">*</span></span>
+    <span>ยินยอมให้ศูนย์ใช้ข้อมูลนี้เพื่อยืนยันนัดเยี่ยมชมเท่านั้น <span class="req">*</span></span>
   </label>
 
   <button class="btn gold" type="submit">ส่งคำขอนัดเยี่ยมชม</button>
   <p class="status" role="status" aria-live="polite"></p>
   <noscript><p class="note">เบราว์เซอร์ปิด JavaScript จึงส่งฟอร์มไม่ได้ กรุณาโทร {site.phones[0].display}{site.lineUrl ? ' หรือทัก LINE' : ''}</p></noscript>
+
 </form>
 
 <script>

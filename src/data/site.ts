@@ -1,20 +1,25 @@
 // Single source of truth for facts shown on the site. Edit here, every page follows.
 export const site = {
   name: 'MADA Nursinghome',
-  nameTh: 'มาดา เนิร์สซิ่งโฮม พาน เชียงราย',
-  tagline: 'ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง อำเภอพาน จังหวัดเชียงราย',
+  nameTh: 'มาดา เนิร์สซิ่ง โฮม ดูแลผู้สูงอายุหรือผู้ป่วยพักฟื้น',
+  tagline: 'ศูนย์ดูแลผู้สูงอายุและผู้มีภาวะพึ่งพิง 2 สาขา พาน เชียงราย และสันทราย เชียงใหม่',
   url: 'https://madanursinghome.com',
   phones: [
     { display: '096-264-2692', tel: '+66962642692' },
-    { display: '088-225-2240', tel: '+66882252240' },
   ],
   address: 'เลขที่ 129 หมู่ 19 ต.เมืองพาน อ.พาน จ.เชียงราย 57120',
-  facebookName: 'MADA NURSINGHOME-สาขาพาน เชียงราย',
+  addressSansai: 'เลขที่ 210/38 หมู่ 2 ซอยหมู่บ้านดลพร เทศบาลเมืองแม่โจ้ อ.สันทราย จ.เชียงใหม่ 50210',
+  facebookName: 'มาดา เนิร์สซิ่ง โฮม ดูแลผู้สูงอายุหรือผู้ป่วยพักฟื้น',
   // Fill these in when known; the buttons appear automatically.
   lineId: '@madanursinghome',
   lineUrl: 'https://line.me/R/ti/p/@madanursinghome',
   facebookUrl: 'https://www.facebook.com/profile.php?id=61558583223900',
   mapsUrl: 'https://maps.app.goo.gl/pkrUhyaiKrc2cRbr9',
+  // GPS / Google Maps per branch (Sansai link verified to open "MADA Nursinghome - สาขาสันทราย เชียงใหม่").
+  maps: [
+    { label: 'สาขาพาน เชียงราย', url: 'https://maps.app.goo.gl/pkrUhyaiKrc2cRbr9' },
+    { label: 'สาขาสันทราย เชียงใหม่', url: 'https://maps.app.goo.gl/oxgKf2TeMfYn33XcA' },
+  ],
   priceFrom: 27000,
   priceIncludes:
     'ดูแลความสะอาดร่างกาย เสื้อผ้า สระผม ตัดผม ตัดเล็บ สปาเท้า กิจกรรมกายภาพบำบัดขั้นพื้นฐานโดยพยาบาลหรือผู้ช่วยเหลือคนไข้ กรณีผู้ป่วยติดเตียงหรือฟื้นฟู กิจกรรมบำบัดระหว่างวันโดยนักกิจกรรมบำบัด และดูแลเรื่องโภชนาการตามหลักมาตรฐาน',
@@ -28,6 +33,77 @@ export const highlights = [
   'มีสวนและน้ำตกให้พักผ่อน',
   'ดูแลใกล้ชิดโดยพยาบาลและผู้ช่วยพยาบาล',
 ];
+
+// Every strength of the center, grouped for the home page (all taken from the facts already stated on this site).
+export const strengths = [
+  {
+    title: 'การดูแล',
+    icon: 'heart',
+    items: [
+      ['ทีมแพทย์และพยาบาลผู้เชี่ยวชาญ', 'พยาบาลและผู้ช่วยพยาบาลดูแลใกล้ชิดทุกวัน'],
+      ['ห้องกายภาพบำบัดในศูนย์', 'มีโปรแกรมกายภาพ กิจกรรมบำบัด และธาราบำบัด'],
+      ['เตียงอัตโนมัติ ลดแผลกดทับ', 'พัฒนาโดยวิศวกรประจำศูนย์ MADA INNOVATION'],
+      ['โภชนาการตามหลักมาตรฐาน', 'ดูแลเรื่องอาหารให้เหมาะกับผู้เข้าพัก'],
+    ],
+  },
+  {
+    title: 'สถานที่',
+    icon: 'home',
+    items: [
+      ['อาคารชั้นเดียว', 'ไม่ต้องขึ้นลงบันได เคลื่อนที่ภายในศูนย์ได้ง่าย'],
+      ['สวนและน้ำตกให้พักผ่อน', 'บรรยากาศร่มรื่น สบายตาสบายใจ'],
+      ['ห้อง VIP และห้องรวม', 'เลือกได้ตามความต้องการและงบประมาณ'],
+      ['ใกล้เมือง เดินทางสะดวก', 'ญาติแวะเยี่ยมได้ไม่ลำบาก'],
+    ],
+  },
+  {
+    title: 'บริการและชีวิตประจำวัน',
+    icon: 'sparkle',
+    items: [
+      ['กิจกรรมนันทนาการ', 'มีสังคม มีเพื่อน และกิจกรรมเสริมคุณภาพชีวิต'],
+      ['อัปเดตการดูแลรายวันถึงญาติ', 'ดูบันทึกสุขภาพ อาหาร การนอน ผ่านพอร์ทัล พร้อมแจ้งเตือนทางไลน์และบนมือถือ'],
+      ['บริการรถพยาบาล', 'พร้อมรับส่งเมื่อจำเป็น'],
+      ['2 สาขา เชียงราย · เชียงใหม่', 'สาขาพาน เชียงราย และสาขาสันทราย เชียงใหม่'],
+    ],
+  },
+];
+
+// Rooms for the home-page comparison table. '✓' = yes, any other text is shown as written.
+// VIP details/photos were not supplied yet: fill them in here and the table updates.
+export const rooms = {
+  // Each room type has its own photo slider. placeholder:true shows a "ภาพตัวอย่าง" badge; set it to false
+  // (and replace the photos) once real VIP room photos are supplied.
+  types: [
+    {
+      name: 'ห้องรวม',
+      text: 'เตียงปรับระดับได้ พร้อมสัญญาณเรียกพยาบาลข้างเตียง พื้นไม้ โปร่งสว่าง',
+      placeholder: false,
+      photos: [
+        { file: 'shared-room-1', alt: 'ห้องรวม เตียงปรับระดับได้พร้อมสัญญาณเรียกพยาบาล' },
+        { file: 'shared-room-2', alt: 'ห้องรวมโปร่งสว่าง พื้นไม้ ประตูเปิดออกสู่ภายนอก' },
+        { file: 'photo-05', alt: 'ห้องน้ำภายในศูนย์ มีราวจับและที่อาบน้ำ' },
+      ],
+    },
+    {
+      name: 'ห้อง VIP',
+      text: 'รายละเอียดและรูปห้องกำลังจัดทำ สอบถามทีมงานได้โดยตรง',
+      placeholder: true,
+      photos: [
+        { file: 'lounge', alt: 'ภาพตัวอย่าง ห้องนั่งเล่นและโซฟา' },
+        { file: 'lounge-wide', alt: 'ภาพตัวอย่าง ห้องนั่งเล่นส่วนกลางที่มีหน้าต่างบานใหญ่' },
+        { file: 'photo-06', alt: 'ภาพตัวอย่าง ทางเดินที่มองเห็นสวนภายใน' },
+      ],
+    },
+  ],
+  rows: [
+    ['เตียงปรับระดับได้ พร้อมสัญญาณเรียกพยาบาล', '✓', 'สอบถามทีมงาน'],
+    ['พื้นไม้ ห้องโปร่งสว่าง', '✓', 'สอบถามทีมงาน'],
+    ['ดูแลโดยพยาบาลและผู้ช่วยพยาบาล', '✓', '✓'],
+    ['ห้องกายภาพบำบัดและกิจกรรมบำบัด', '✓', '✓'],
+    ['อาหารตามหลักโภชนาการ', '✓', '✓'],
+    ['สวนและน้ำตกให้พักผ่อน', '✓', '✓'],
+  ],
+};
 
 // The five programs that get their own page. Text stays within what the current site states.
 export const programs = [
@@ -85,6 +161,14 @@ export const services = [
   { title: 'บริการรถพยาบาล', text: 'มีบริการรถพยาบาล' },
 ];
 
+// Atmosphere slider on the home page (no staff/logo photos).
+export const ambience = [
+  { file: 'lounge-wide', alt: 'ห้องนั่งเล่นส่วนกลางของ MADA Nursinghome มีหน้าต่างบานใหญ่รับแสงธรรมชาติ' },
+  { file: 'lounge', alt: 'ห้องนั่งเล่นและโซฟา' },
+  { file: 'photo-04', alt: 'ห้องส่วนกลาง โต๊ะอาหารไม้และเก้าอี้ ทีวีจอใหญ่' },
+  { file: 'photo-06', alt: 'ทางเดินภายในศูนย์ มองเห็นสวนภายในผ่านผนังกระจก' },
+];
+
 export const gallery = [
   { file: 'lounge-wide', alt: 'ห้องนั่งเล่นส่วนกลางของ MADA Nursinghome มีหน้าต่างบานใหญ่รับแสงธรรมชาติ' },
   { file: 'shared-room-1', alt: 'ห้องรวม เตียงปรับระดับได้พร้อมสัญญาณเรียกพยาบาล' },
@@ -102,3 +186,6 @@ export const gallery = [
 // While testing under /mada, every internal link must be prefixed. u('/rooms/') -> '/mada/rooms/'.
 export const testMode = true;
 export const u = (p: string) => import.meta.env.BASE_URL.replace(/\/$/, '') + p;
+
+// Shown in the about section, footer and contact page. Sansai (Chiang Mai) address/price/photos still to be supplied.
+export const branchNote = 'ให้บริการ 2 สาขา: สาขาพาน เชียงราย และสาขาสันทราย เชียงใหม่ ติดต่อสอบถามทุกสาขาได้ที่เบอร์โทร LINE และ Facebook เดียวกัน';

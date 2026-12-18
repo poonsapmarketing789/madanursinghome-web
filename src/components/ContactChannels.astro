@@ -1,0 +1,9 @@
+---
+// Contact page block: one tile per channel (phone, LINE, Facebook, each branch).
+import ContactList from './ContactList.astro';
+import { site, branchNote } from '../data/site';
+---
+<div class="channels">
+  <p class="chan-name"><strong>{site.name}</strong><br />{branchNote}</p>
+  <ContactList only={['phone', 'line', 'facebook', 'address', 'sansai']} />
+</div>

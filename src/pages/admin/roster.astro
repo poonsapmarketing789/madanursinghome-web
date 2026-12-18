@@ -1,0 +1,197 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="จัดตารางงาน" need="roster" eyebrow="Roster">
+  <ol class="rs-steps"><li><b>1</b><span>จิ้มวันที่ในปฏิทิน<small>เลือกได้หลายวัน</small></span></li><li><b>2</b><span>เลือกกะ<small>ที่แถบสีเหลือง</small></span></li><li><b>3</b><span>กดยืนยัน<small>มีหน้าต่างให้ตรวจก่อนบันทึก</small></span></li></ol>
+  <section class="cal-card" aria-label="จัดตารางงาน">
+    <div class="cal-head">
+      <div class="cal-title">
+        <button type="button" class="cal-nav" id="rsPrev" aria-label="เดือนก่อนหน้า">‹</button>
+        <h2 id="rsTitle">…</h2>
+        <button type="button" class="cal-nav" id="rsNext" aria-label="เดือนถัดไป">›</button>
+        <button type="button" class="cal-today" id="rsToday">วันนี้</button>
+      </div>
+      <div class="cal-tools">
+        <div class="view-tabs" role="group" aria-label="มุมมอง"><button type="button" id="rsVCal" aria-pressed="true">ปฏิทิน</button><button type="button" id="rsVTbl" aria-pressed="false">ตารางทุกคน</button></div>
+        <select id="rsWho" aria-label="พนักงาน"></select>
+      </div>
+    </div>
+    <div class="cal-body"><div id="rsGrid"></div></div>
+  </section>
+  <input type="month" id="rsMonth" hidden />
+  <div id="rsSelBar" class="rs-selbar" hidden>
+    <b id="rsCount">เลือกแล้ว 0 วัน</b>
+    <div id="rsList" class="rs-list" aria-label="วันที่เลือก"></div>
+    <select id="rsShift" aria-label="กะที่จะตั้ง"></select>
+    <button type="button" class="btn gold" id="rsApply">ยืนยัน</button>
+    <button type="button" class="btn" id="rsClear">ยกเลิก</button>
+  </div>
+  <details class="rs-help"><summary>วิธีใช้และข้อควรรู้</summary><p>ในมุมมองปฏิทิน กดหัววัน เช่น "ส" เพื่อเลือกทุกวันนั้นของเดือน ในมุมมองตาราง กดชื่อพนักงานเพื่อเลือกทั้งเดือน กดตัวเลขวันที่เพื่อเลือกทั้งคอลัมน์ ช่องที่ไม่ได้จัดจะเป็นไปตามกะปกติของพนักงาน ระบบใช้ตารางนี้คำนวณมาสาย ขาดงาน และออกก่อนเวลา</p></details>
+  <section class="cal-card ty-card"><div class="ty-head"><h3>ประเภทกะ</h3><button type="button" class="btn gold" id="rsAddType">+ เพิ่มประเภทกะ</button></div><div id="rsTypes" class="ty-grid"></div></section>
+</AdminShell>
+<style is:global>
+  .rs-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rs-steps li { display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; font-weight: 600; color: var(--deep); font-size: .92rem; }
+  .rs-steps b { flex: none; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, #5b21b6, #461a94); color: #fff; display: grid; place-items: center; font-size: .85rem; border: 2px solid var(--gold-2); }
+  .rs-steps small { display: block; font-weight: 400; color: var(--muted); font-size: .74rem; }
+  .rs-help { margin: 10px 2px; color: var(--muted); font-size: .88rem; }
+  .rs-help summary { cursor: pointer; color: var(--deep); font-weight: 600; }
+  .ty-card { padding: 14px !important; }
+  .ty-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .ty-head h3 { margin: 0; color: var(--deep); }
+  .ty-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .ty-tile { border: 1px solid var(--line); border-left-width: 6px; border-radius: 14px; padding: 10px 12px; background: var(--cream-2); display: grid; gap: 4px; }
+  .ty-tile .top { display: flex; align-items: center; gap: 8px; }
+  .ty-tile .top b { color: var(--deep); }
+  .ty-tile .tm { color: var(--muted); font-size: .9rem; }
+  .ty-tile .act { display: flex; gap: 6px; margin-top: 2px; }
+  @media (max-width: 520px) { .rs-steps { grid-template-columns: 1fr; } .rs-steps small { display: none; } }
+  .sc-bar { display: flex; gap: 8px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+  .sc-bar input { flex: 1; max-width: 220px; }
+  .rs-selbar { box-shadow: 0 6px 18px rgba(168,116,20,.25); position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff3c4; border: 2px solid var(--gold-2); border-radius: 14px; padding: 8px 12px; margin: 8px 0; }
+  .rs-selbar b { width: 100%; }
+  .rs-list { width: 100%; display: flex; flex-wrap: wrap; gap: 4px; max-height: 92px; overflow-y: auto; }
+  .rs-chip { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--gold); border-radius: 999px; padding: 1px 4px 1px 9px; font-size: .8rem; }
+  .rs-chip button { border: 0; background: transparent; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 4px; color: var(--deep); }
+  .rs-selbar select { flex: 1 1 100%; min-width: 0; padding: 9px 12px; border-radius: 12px; }
+  .rs-selbar .btn { flex: 1 1 0; padding: 10px 14px; font-size: 1rem; text-align: center; }
+</style>
+<script>
+  import { drawGrid, drawCalendar, monthTitle, GRID_CSS, type RosterData } from '../../data/rostergrid';
+  const adm = (window as any).adm;
+  const st = document.createElement('style'); st.textContent = GRID_CSS; document.head.append(st);
+  const mEl = document.getElementById('rsMonth') as HTMLInputElement;
+  let data: RosterData | null = null;
+  let view: 'cal' | 'tbl' = 'cal';
+  const whoEl = document.getElementById('rsWho') as HTMLSelectElement;
+  const sel = new Set<string>();
+  const bkk = () => new Date(Date.now() + 7 * 3600e3);
+  const shift = (m: string, n: number) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
+  const COLORS: [string, string][] = [['#b8860b', 'ทอง'], ['#2563eb', 'น้ำเงิน'], ['#5b21b6', 'ม่วง'], ['#0f766e', 'เขียวน้ำทะเล'], ['#be123c', 'แดง'], ['#475569', 'เทา'], ['#c2410c', 'ส้ม']];
+  const shiftOpts = () => [{ v: '', t: 'กลับไปใช้เวลาปกติ' }, { v: '0', t: 'วันหยุด' }, ...(data?.types || []).map((t) => ({ v: String(t.id), t: `${t.name} ${t.shift_start}–${t.shift_end}` }))];
+  const toT = (v: string) => (v === '' ? null : Number(v));
+
+  async function set(ids: number[], from: string, to: string, t: number | null) {
+    const r = await adm.call('/att/roster/set', { staff_ids: ids, from, to, shift_type_id: t });
+    if (!r.ok) return r.d.error === 'range' ? 'ช่วงวันที่ยาวเกิน 62 วัน' : 'บันทึกไม่สำเร็จ';
+    await load(); return '';
+  }
+  function drawTypes() {
+    const box = document.getElementById('rsTypes')!; box.textContent = '';
+    for (const t of data!.types) {
+      const c = adm.el('div', '', 'ty-tile'); c.style.borderLeftColor = t.color;
+      const top = adm.el('div', '', 'top');
+      const chip = adm.el('span', t.short); chip.style.cssText = `display:inline-block;min-width:30px;text-align:center;padding:4px 7px;border-radius:9px;font-weight:700;color:#fff;background:${t.color}`;
+      top.append(chip, adm.el('b', t.name)); c.append(top, adm.el('span', `เวลา ${t.shift_start}–${t.shift_end}`, 'tm'));
+      const act = adm.el('div', '', 'act');
+      const e = adm.el('button', 'แก้ไข', 'xdel'); e.type = 'button'; e.onclick = () => typeDlg(t);
+      const d = adm.el('button', 'ลบ', 'xdel'); d.type = 'button'; d.onclick = async () => { if (confirm(`ลบกะ "${t.name}" ? วันที่จัดกะนี้ไว้จะกลับไปใช้เวลาปกติ`)) { await adm.call('/att/shifttype/delete', { id: t.id }); load(); } };
+      act.append(e, d); c.append(act); box.append(c);
+    }
+  }
+  function typeDlg(t: any) {
+    adm.edit(t.id ? 'แก้ไขประเภทกะ' : 'เพิ่มประเภทกะ', [
+      { name: 'name', label: 'ชื่อกะ (เช่น กะเช้า)', value: t.name, required: true, max: 30 },
+      { name: 'short', label: 'ตัวย่อ 1–2 ตัวอักษร (แสดงในตาราง)', value: t.short, required: true, max: 2 },
+      { name: 'shift_start', label: 'เวลาเข้างาน', value: t.shift_start, type: 'time', required: true },
+      { name: 'shift_end', label: 'เวลาเลิกงาน (ต้องหลังเวลาเข้างานในวันเดียวกัน)', value: t.shift_end, type: 'time', required: true },
+      { name: 'color', label: 'สี', value: t.color, options: COLORS.map(([v, n]) => ({ v, t: n })) },
+    ], async (v) => { const r = await adm.call('/att/shifttype', { id: t.id, ...v }); if (!r.ok) return 'ข้อมูลไม่ถูกต้อง'; await load(); return ''; });
+  }
+  async function load() {
+    const r = await adm.call('/att/roster', { month: mEl.value });
+    if (!r.ok) return;
+    data = r.d as RosterData;
+    const keepWho = whoEl.value;
+    whoEl.textContent = '';
+    for (const s of data.staff) { const o = adm.el('option', s.name); o.value = String(s.id); whoEl.append(o); }
+    if (keepWho && data.staff.some((s) => String(s.id) === keepWho)) whoEl.value = keepWho;
+    paint();
+    drawTypes();
+  }
+  function updateBar() {
+    (document.getElementById('rsSelBar') as HTMLElement).hidden = sel.size === 0;
+    document.getElementById('rsCount')!.textContent = `เลือกแล้ว ${sel.size} วัน`;
+    const list = document.getElementById('rsList')!; list.textContent = '';
+    const names = new Map((data?.staff || []).map((x) => [x.id, x.name]));
+    const multi = new Set([...sel].map((k) => k.split('|')[0])).size > 1;
+    for (const k of [...sel].sort((a, b) => (a.split('|')[1] + a.split('|')[0]).localeCompare(b.split('|')[1] + b.split('|')[0]))) {
+      const [id, day] = k.split('|');
+      const ch = adm.el('span', '', 'rs-chip');
+      ch.append(dshort(day) + (multi ? ' · ' + (names.get(Number(id)) || '') : ''));
+      const x = adm.el('button', '×'); x.type = 'button'; x.setAttribute('aria-label', 'เอาออก'); x.onclick = () => { sel.delete(k); paint(); };
+      ch.append(x); list.append(ch);
+    }
+    const sh = document.getElementById('rsShift') as HTMLSelectElement;
+    const keep = sh.value; sh.textContent = '';
+    for (const o of shiftOpts()) { const op = adm.el('option', o.t); op.value = o.v; sh.append(op); }
+    if ([...sh.options].some((o) => o.value === keep)) sh.value = keep;
+  }
+  const dshort = (day: string) => new Date(day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
+  const toggle = (k: string) => { if (sel.has(k)) sel.delete(k); else sel.add(k); };
+  function paint() {
+    if (!data) return;
+    updateBar();
+    const d = data;
+    document.getElementById('rsVCal')!.setAttribute('aria-pressed', String(view === 'cal'));
+    document.getElementById('rsVTbl')!.setAttribute('aria-pressed', String(view === 'tbl'));
+    whoEl.hidden = view !== 'cal';
+    document.getElementById('rsTitle')!.textContent = monthTitle(mEl.value);
+    const cellHandler = (row: any, c: any) => { toggle(row.id + '|' + c.day); paint(); };
+    if (view === 'cal') {
+      const pid = Number(whoEl.value);
+      const person = d.staff.find((s) => s.id === pid);
+      drawCalendar(document.getElementById('rsGrid')!, d, pid, cellHandler, {
+        selected: sel,
+        onDow: person ? (dw: number) => { const ks = person.days.filter((c) => c.dow === dw).map((c) => person.id + '|' + c.day); const all = ks.every((k) => sel.has(k)); for (const k of ks) { if (all) sel.delete(k); else sel.add(k); } paint(); } : undefined,
+      });
+      return;
+    }
+    drawGrid(document.getElementById('rsGrid')!, d, cellHandler, {
+      selected: sel,
+      onRow: (row: any) => { const ks = row.days.map((c: any) => row.id + '|' + c.day); const all = ks.every((k: string) => sel.has(k)); for (const k of ks) { if (all) sel.delete(k); else sel.add(k); } paint(); },
+      onCol: (day: string) => { const ks = d.staff.map((s) => s.id + '|' + day); const all = ks.every((k) => sel.has(k)); for (const k of ks) { if (all) sel.delete(k); else sel.add(k); } paint(); },
+    });
+  }
+  adm.ready(() => {
+    mEl.value = bkk().toISOString().slice(0, 7);
+    mEl.onchange = () => { if (mEl.value) { sel.clear(); load(); } };
+    document.getElementById('rsPrev')!.onclick = () => { mEl.value = shift(mEl.value, -1); sel.clear(); load(); };
+    document.getElementById('rsNext')!.onclick = () => { mEl.value = shift(mEl.value, 1); sel.clear(); load(); };
+    document.getElementById('rsToday')!.onclick = () => { mEl.value = bkk().toISOString().slice(0, 7); sel.clear(); load(); };
+    document.getElementById('rsAddType')!.onclick = () => typeDlg({ id: 0, name: '', short: '', shift_start: '08:00', shift_end: '17:00', color: '#5b21b6' });
+    whoEl.onchange = () => paint();
+    document.getElementById('rsVCal')!.onclick = () => { view = 'cal'; paint(); };
+    document.getElementById('rsVTbl')!.onclick = () => { view = 'tbl'; paint(); };
+    document.getElementById('rsClear')!.onclick = () => { sel.clear(); paint(); };
+    document.getElementById('rsApply')!.onclick = () => {
+      if (!sel.size) return;
+      const shSel = document.getElementById('rsShift') as HTMLSelectElement;
+      const shName = shSel.options[shSel.selectedIndex].text;
+      const keys = [...sel];
+      const dlg = document.createElement('dialog'); dlg.className = 'adm-dlg';
+      dlg.append(adm.el('h3', 'ยืนยันการตั้งกะ'));
+      const names = new Map((data?.staff || []).map((x) => [x.id, x.name]));
+      const byPerson = new Map<string, string[]>();
+      for (const k of keys.sort()) { const [id, day] = k.split('|'); const n = names.get(Number(id)) || id; (byPerson.get(n) || byPerson.set(n, []).get(n)!).push(dshort(day)); }
+      const p0 = adm.el('p'); p0.append('ตั้งเป็น ', adm.el('b', shName), ` ให้ ${keys.length} วัน`); dlg.append(p0);
+      const ul = adm.el('ul'); ul.style.cssText = 'max-height:38vh;overflow-y:auto;padding-left:18px;margin:6px 0';
+      for (const [n, ds] of byPerson) ul.append(adm.el('li', n + ': ' + ds.join(', ')));
+      dlg.append(ul);
+      const msg = adm.el('p', '', 'status'); dlg.append(msg);
+      const row = adm.el('div', '', 'adm-dlg-act');
+      const ok = adm.el('button', 'ยืนยัน บันทึก', 'btn gold'); ok.type = 'button';
+      const no = adm.el('button', 'ยกเลิก', 'btn'); no.type = 'button'; no.onclick = () => dlg.close();
+      ok.onclick = async () => {
+        ok.disabled = true;
+        const cells = keys.map((k) => { const [id, day] = k.split('|'); return { staff_id: Number(id), day }; });
+        const r = await adm.call('/att/roster/set', { cells, shift_type_id: toT(shSel.value) });
+        if (!r.ok) { ok.disabled = false; msg.textContent = 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'; return; }
+        sel.clear(); dlg.close(); await load();
+      };
+      row.append(ok, no); dlg.append(row);
+      dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+    };
+    load();
+  });
+</script>

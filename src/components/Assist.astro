@@ -1,0 +1,38 @@
+---
+// Floating helper: text-size / contrast panel. (AI chat widget removed for now; backend kept in worker/chat.ts.)
+
+---
+<div class="a11y" id="a11y">
+  <div class="a11y-panel" role="group" aria-label="ปรับการแสดงผล">
+    <p class="a11y-t">ขนาดตัวอักษร</p>
+    <div class="a11y-row">
+      <button type="button" data-fs="0" aria-label="ตัวอักษรปกติ" class="fs0">A</button>
+      <button type="button" data-fs="1" aria-label="ตัวอักษรใหญ่" class="fs1">A</button>
+      <button type="button" data-fs="2" aria-label="ตัวอักษรใหญ่มาก" class="fs2">A</button>
+    </div>
+    <button type="button" class="a11y-contrast" aria-pressed="false">ตัวอักษรเข้ม คมชัดสูง</button>
+  </div>
+  <button type="button" class="a11y-toggle" aria-expanded="false" aria-label="ปรับตัวอักษรและความคมชัด"><span aria-hidden="true">Aa</span></button>
+</div>
+
+<script>
+  // ---- text size + contrast ----
+  const root = document.documentElement;
+  const ab = document.getElementById('a11y');
+  const abToggle = ab.querySelector('.a11y-toggle');
+  const fsBtns = [...ab.querySelectorAll('[data-fs]')];
+  const cBtn = ab.querySelector('.a11y-contrast');
+  const saved = () => { try { return JSON.parse(localStorage.getItem('mada-a11y') || '{}'); } catch { return {}; } };
+  const apply = (s) => {
+    root.dataset.fs = String(s.fs || 0);
+    if (s.hc) root.dataset.contrast = 'high'; else delete root.dataset.contrast;
+    fsBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fs === String(s.fs || 0))));
+    cBtn.setAttribute('aria-pressed', String(!!s.hc));
+  };
+  let st = saved();
+  apply(st);
+  const persist = () => { try { localStorage.setItem('mada-a11y', JSON.stringify(st)); } catch {} };
+  abToggle.addEventListener('click', () => { const o = ab.classList.toggle('open'); abToggle.setAttribute('aria-expanded', String(o)); });
+  fsBtns.forEach((b) => b.addEventListener('click', () => { st = { ...st, fs: Number(b.dataset.fs) }; apply(st); persist(); }));
+  cBtn.addEventListener('click', () => { st = { ...st, hc: !st.hc }; apply(st); persist(); });
+</script>

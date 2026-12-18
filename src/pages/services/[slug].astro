@@ -1,34 +1,116 @@
 ---
 import Icon from '../../components/Icon.astro';
+import { Image } from 'astro:assets';
 import { u } from '../../data/site';
 import Base from '../../layouts/Base.astro';
 import { site, programs } from '../../data/site';
+import { photo } from '../../data/photos';
 
 export function getStaticPaths() {
   return programs.map((p) => ({ params: { slug: p.slug }, props: { p } }));
 }
 const { p } = Astro.props;
 const others = programs.filter((x) => x.slug !== p.slug);
+const picon: Record<string, 'people' | 'bed' | 'accessibility' | 'puzzle' | 'medkit'> = { 'elderly-care': 'people', 'bedridden-care': 'bed', 'stroke-paralysis-care': 'accessibility', 'alzheimers-care': 'puzzle', 'post-surgery-care': 'medkit' };
+const pic: Record<string, { f: string; alt: string }> = {
+  'elderly-care': { f: 'lounge', alt: 'ห้องนั่งเล่นส่วนกลางของศูนย์ แสงธรรมชาติ พื้นไม้อบอุ่น' },
+  'bedridden-care': { f: 'shared-room-1', alt: 'ห้องพักผู้เข้าพักของศูนย์' },
+  'stroke-paralysis-care': { f: 'photo-05', alt: 'ห้องน้ำที่ออกแบบให้ปลอดภัย มีราวจับ' },
+  'alzheimers-care': { f: 'photo-06', alt: 'ทางเดินและสวนภายในศูนย์ที่ร่มรื่น' },
+  'post-surgery-care': { f: 'shared-room-2', alt: 'ห้องพักผู้เข้าพักของศูนย์' },
+};
+const img = pic[p.slug] || pic['elderly-care'];
+const price = site.priceFrom.toLocaleString('th-TH');
 ---
-<Base title={p.title} description={`${p.title} ที่ MADA Nursinghome อ.พาน จ.เชียงราย ${p.short} เริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน`}>
-  <section class="pagehead">
+<Base title={p.title} description={`${p.title} ที่ MADA Nursinghome 2 สาขา พาน เชียงราย และสันทราย เชียงใหม่ ${p.short} เริ่มต้น ${price} บาท/เดือน`}>
+  <section class="ph">
     <div class="wrap">
-      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › <a href={u('/services/')}>บริการ</a> › {p.title}</p>
+      <p class="ph-crumb"><a href={u('/')}>หน้าแรก</a> › <a href={u('/services/')}>บริการ</a> › {p.title}</p>
+      <span class="ph-icon"><Icon name={picon[p.slug]} /></span>
       <h1>{p.title}</h1>
-      {p.body.map((t) => <p>{t}</p>)}
-      <p class="note">ราคาเริ่มต้น {site.priceFrom.toLocaleString('th-TH')} บาท/เดือน ค่าบริการจริงขึ้นอยู่กับอาการของผู้ป่วย กรุณาโทรสอบถามเพื่อประเมิน</p>
-      <div class="btn-row">
-        <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a>
-        <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a>
+      <p class="ph-short">{p.short}</p>
+      <ul class="ph-chips">
+        <li>เริ่มต้น {price} บาท/เดือน</li>
+        <li>2 สาขา เชียงราย · เชียงใหม่</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap pd-grid">
+      <div class="pd-text">
+        <h2>รายละเอียดโปรแกรม</h2>
+        <ul class="pd-list">
+          {p.body.map((t) => (<li><span class="pd-tick" aria-hidden="true">✓</span><p>{t}</p></li>))}
+        </ul>
+        <div class="pd-price">
+          <div class="pd-from"><small>ราคาเริ่มต้น</small><b>{price}</b><span>บาท/เดือน</span></div>
+          <p>ค่าบริการจริงขึ้นอยู่กับอาการของผู้ป่วย กรุณาโทรสอบถามเพื่อประเมิน</p>
+        </div>
+        <div class="btn-row">
+          <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a>
+          <a class="btn ghost-dark" href={u('/visit/')}>นัดเยี่ยมชม</a>
+        </div>
+      </div>
+      <div class="pd-pic"><Image src={photo(img.f)} alt={img.alt} widths={[500, 800, 1100]} sizes="(min-width:900px) 520px, 100vw" /></div>
+    </div>
+  </section>
+
+  <section class="alt">
+    <div class="wrap">
+      <div class="pd-incl">
+        <h2>ค่าบริการเริ่มต้นรวมอะไรบ้าง</h2>
+        <p>{site.priceIncludes}</p>
       </div>
     </div>
   </section>
-  <section class="alt">
+
+  <section>
     <div class="wrap">
-      <h2>โปรแกรมอื่น ๆ</h2>
+      <div class="head"><span class="eyebrow">More programs</span><h2>โปรแกรมอื่น ๆ</h2></div>
       <div class="grid">
-        {others.map((o) => (<article class="card"><h3>{o.title}</h3><a class="more" href={u(`/services/${o.slug}/`)}>อ่านรายละเอียด →</a></article>))}
+        {others.map((o) => (
+          <article class="card oprog">
+            <h3><span class="aicon"><Icon name={picon[o.slug]} /></span>{o.title}</h3>
+            <div class="pbody"><p>{o.short}</p><a class="more" href={u(`/services/${o.slug}/`)}>อ่านรายละเอียด</a></div>
+          </article>
+        ))}
       </div>
     </div>
   </section>
 </Base>
+<style is:global>
+  .ph { background: radial-gradient(700px 360px at 85% 0%, rgba(230, 185, 74, .22), transparent 60%), linear-gradient(160deg, var(--deep), var(--deep-2)); color: #fff; padding: 36px 0 48px; border-bottom: 3px solid var(--gold-2); }
+  .ph .wrap { max-width: 860px; }
+  .ph-crumb { margin: 0 0 22px; font-size: .92rem; color: rgba(255, 255, 255, .8); }
+  .ph-crumb a { color: #fff; }
+  .ph-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--gold-2); color: var(--deep-2); font-size: 2rem; margin-bottom: 16px; box-shadow: 0 0 0 6px rgba(255, 255, 255, .12); }
+  .ph h1 { color: #fff; margin: 0 0 10px; text-wrap: balance; }
+  .ph-short { margin: 0; font-size: 1.12rem; color: rgba(255, 255, 255, .92); max-width: 34em; text-wrap: balance; }
+  .ph-chips { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  .ph-chips li { padding: 7px 16px; border-radius: 999px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(236, 215, 156, .55); color: #fff; font-size: .95rem; }
+  .pd-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 44px; align-items: start; }
+  .pd-text h2 { margin-top: 0; }
+  .pd-list { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 14px; }
+  .pd-list li { display: flex; gap: 14px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: 0 2px 10px rgba(59, 34, 87, .06); }
+  .pd-list p { margin: 0; color: #3a2a5c; }
+  .pd-tick { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--deep); color: var(--gold-2); display: grid; place-items: center; font-size: .9rem; margin-top: 2px; }
+  .pd-price { background: var(--cream-2); border: 1px solid var(--gold-soft); border-left: 5px solid var(--gold-2); border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; }
+  .pd-from { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; color: var(--deep); }
+  .pd-from small { font-size: .95rem; color: var(--gold-3, #8a5c0c); font-weight: 600; width: 100%; }
+  .pd-from b { font-size: 2rem; line-height: 1.1; }
+  .pd-price p { margin: 6px 0 0; font-size: .95rem; }
+  .btn.ghost-dark { color: var(--deep); border: 2px solid var(--deep); background: transparent; }
+  .pd-pic { border-radius: 16px; overflow: hidden; border: 3px solid var(--gold-2); box-shadow: 0 16px 40px rgba(59, 34, 87, .22); position: sticky; top: 96px; }
+  .pd-pic img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .pd-incl { max-width: 780px; margin: 0 auto; text-align: center; }
+  .pd-incl p { margin: 0; }
+  .card.oprog { padding: 0; overflow: hidden; background: #fff; border-color: var(--line); }
+  .card.oprog::before { display: none; }
+  .card.oprog h3 { margin: 0; padding: 14px 20px; display: flex; align-items: center; gap: 12px; background: var(--deep); color: #fff !important; border-bottom: 3px solid var(--gold-2); text-wrap: balance; font-size: 1.05rem; }
+  .card.oprog .aicon { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--gold-2); color: var(--deep-2); display: grid; place-items: center; font-size: 1.2rem; }
+  .card.oprog .pbody { padding: 16px 20px 20px; }
+  .card.oprog .pbody p { color: #3a2a5c; text-wrap: balance; }
+  .card.oprog .more { color: var(--deep); font-weight: 600; }
+  @media (max-width: 860px) { .pd-grid { grid-template-columns: 1fr; gap: 28px; } .pd-pic { position: static; order: -1; } .ph { padding: 26px 0 36px; } }
+</style>

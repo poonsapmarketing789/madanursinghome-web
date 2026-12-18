@@ -1,0 +1,54 @@
+---
+import Base from '../../layouts/Base.astro';
+import { u } from '../../data/site';
+---
+<Base title="รับคำเชิญเจ้าหน้าที่" description="สร้างบัญชีเจ้าหน้าที่ศูนย์" noindex staff>
+  <section class="pagehead">
+    <div class="wrap" id="accept" data-api={u('/api/admin')} data-login={u('/admin/')}>
+      <span class="eyebrow">Staff invitation</span>
+      <h1>ตั้งค่าบัญชีเจ้าหน้าที่</h1>
+      <p id="aBad" class="hint" hidden>ลิงก์นี้ไม่ถูกต้อง ถูกใช้ไปแล้ว หรือหมดอายุ กรุณาขอลิงก์ใหม่จากผู้ดูแลระบบ</p>
+      <form id="aForm" class="visit narrow" autocomplete="off" hidden>
+        <p id="aWho"></p>
+        <label>ชื่อผู้ใช้ <small>(a-z 0-9 . _ - อย่างน้อย 3 ตัว)</small>
+          <input name="username" required minlength="3" maxlength="30" autocapitalize="none" autocomplete="username" />
+        </label>
+        <label>รหัสผ่าน <small>(อย่างน้อย 8 ตัวอักษร)</small>
+          <input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+        </label>
+        <label>ยืนยันรหัสผ่าน
+          <input name="password2" type="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+        </label>
+        <button class="btn gold" type="submit">สร้างบัญชี</button>
+        <p class="status" role="status" aria-live="polite"></p>
+      </form>
+      <div id="aDone" class="codebox" hidden>
+        <p>สร้างบัญชีเรียบร้อยแล้ว</p>
+        <p><a class="btn gold" id="aGo" href={u('/admin/')}>เข้าสู่ระบบ</a></p>
+      </div>
+    </div>
+  </section>
+</Base>
+<script>
+  const box = document.getElementById('accept') as HTMLElement;
+  const api = box.dataset.api!;
+  const token = new URLSearchParams(location.search).get('t') || '';
+  const form = document.getElementById('aForm') as HTMLFormElement;
+  const st = form.querySelector('.status') as HTMLElement;
+  (async () => {
+    const r = await fetch(`${api}/invite/info?t=${encodeURIComponent(token)}`).then((x) => x.json()).catch(() => ({ ok: false }));
+    if (!r.ok) { (document.getElementById('aBad') as HTMLElement).hidden = false; return; }
+    (document.getElementById('aWho') as HTMLElement).textContent = `คุณได้รับเชิญให้เป็น ${r.name} (${r.role}) เลือกชื่อผู้ใช้และรหัสผ่านของคุณเอง`;
+    form.hidden = false;
+  })();
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    st.className = 'status err';
+    if (fd.get('password') !== fd.get('password2')) { st.textContent = 'รหัสผ่านสองช่องไม่ตรงกัน'; return; }
+    const res = await fetch(`${api}/invite/accept`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, username: fd.get('username'), password: fd.get('password') }) });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.ok) { form.hidden = true; (document.getElementById('aDone') as HTMLElement).hidden = false; return; }
+    st.textContent = d.error === 'username_taken' ? 'ชื่อผู้ใช้นี้ถูกใช้แล้ว' : d.error === 'invalid_invite' ? 'ลิงก์หมดอายุหรือถูกใช้ไปแล้ว' : d.error === 'rate' ? 'ลองบ่อยเกินไป กรุณารอสักครู่' : 'ข้อมูลไม่ถูกต้อง (ชื่อผู้ใช้ a-z 0-9 . _ - อย่างน้อย 3 ตัว รหัสผ่านอย่างน้อย 8 ตัว)';
+  });
+</script>

@@ -8,9 +8,20 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*", "/mada/api/*"]
   },
-  // Visit-form rate limit per IP (5 requests / 60s). Secrets LINE_CHANNEL_ACCESS_TOKEN and LINE_TO are set with `wrangler secret put`.
+  // Family portal data (residents, family accounts, care updates). Schema: migrations/*.sql
+  "d1_databases": [
+    { "binding": "DB", "database_name": "madanursinghome-db", "database_id": "0637e6c0-092e-4b19-a778-d41b86f67a60", "migrations_dir": "migrations" }
+  ],
+  // AI assistant (Workers AI).
+  "ai": { "binding": "AI" },
+  // Web Push public key (the private key is the VAPID_PRIVATE_KEY secret).
+  "vars": { "VAPID_PUBLIC_KEY": "BHckgrzhbJr8v9bluNQ5n2G27jwTV4N1759euOKZvs3-iUjnDoRDxD-mWG21i7nPyrhmoFFfNa9FRprseUZno_c" },
+  // Per-IP rate limits: visit form 5/min, chat 12/min, logins 6/min.
+  // Secrets LINE_CHANNEL_ACCESS_TOKEN, LINE_TO and ADMIN_PASSWORD are set with `wrangler secret put`.
   "ratelimits": [
-    { "name": "RL_VISIT", "namespace_id": "41101", "simple": { "limit": 5, "period": 60 } }
+    { "name": "RL_VISIT", "namespace_id": "41101", "simple": { "limit": 5, "period": 60 } },
+    { "name": "RL_CHAT", "namespace_id": "41102", "simple": { "limit": 12, "period": 60 } },
+    { "name": "RL_LOGIN", "namespace_id": "41103", "simple": { "limit": 6, "period": 60 } }
   ],
   // TEST: serve this site at เบอร์โทร.com/mada (zone below). Remove "routes" when moving to madanursinghome.com.
   "routes": [

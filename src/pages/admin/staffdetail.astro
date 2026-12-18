@@ -1,0 +1,124 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="รายละเอียดพนักงาน" need="attendance" eyebrow="Attendance">
+  <p><a class="pt-back" id="sdBack" href="../attendance/">‹ กลับรายงานเวลาทำงาน</a></p>
+  <div id="sdBody"><p class="sub">กำลังโหลด…</p></div>
+</AdminShell>
+<style is:global>
+  .sd-head { border-top: 5px solid var(--gold-2); }
+  .sd-head h2 { margin: 0 0 4px; color: var(--deep); }
+  .sd-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .sd-meta li { padding: 4px 12px; border-radius: 999px; background: var(--cream-2); border: 1px solid var(--gold-soft); font-size: .92rem; }
+  .sd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 14px 0; }
+  .sd-tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; text-align: center; }
+  .sd-tile small { display: block; color: var(--muted); }
+  .sd-tile b { font-size: 1.6rem; color: var(--deep); }
+  .sd-tile.bad b { color: #b3261e; }
+  .sd-wrap { overflow-x: auto; }
+  .sd-tbl { width: 100%; border-collapse: collapse; font-size: .93rem; min-width: 640px; }
+  .sd-tbl th, .sd-tbl td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .sd-in { color: #1b6e3a; font-weight: 600; }
+  .sd-out { color: #b3261e; font-weight: 600; }
+  .sd-warn { color: #8a5a00; font-weight: 600; }
+  .sd-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 6px 0 12px; }
+</style>
+<script>
+  const adm = (window as any).adm;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const id = Number(new URLSearchParams(location.search).get('id'));
+  document.getElementById('sdBack')!.setAttribute('href', base + '/admin/attendance/');
+  const root = document.getElementById('sdBody')!;
+  let month = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
+  const hhmm = (t: number) => new Date(t * 1000).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
+  const dfull = (day: string) => new Date(day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
+  const dtime = (t: number) => new Date(t * 1000).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
+  const DN = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+  const REASON: Record<string, string> = { outside: 'อยู่นอกรัศมี', low_accuracy: 'GPS ไม่แม่นยำ', stale_fix: 'ตำแหน่งเก่า' };
+  const STAT: Record<string, [string, string]> = { present: ['มาทำงาน', 'sd-in'], late: ['สาย', 'sd-warn'], absent: ['ขาดงาน', 'sd-out'], leave: ['ลา', 'sd-warn'] };
+
+  function pic(rid: number, title: string) {
+    adm.call('/att/selfie', { id: rid }).then((r: any) => {
+      const dlg = document.createElement('dialog'); dlg.className = 'adm-dlg'; dlg.append(adm.el('h3', title));
+      if (r.d.selfie) { const i = document.createElement('img'); i.src = r.d.selfie; i.alt = 'เซลฟี่'; i.style.cssText = 'max-width:100%;border-radius:12px'; dlg.append(i); }
+      const row = adm.el('div', '', 'adm-dlg-act'); const x = adm.el('button', 'ปิด', 'btn'); x.type = 'button'; x.onclick = () => dlg.close(); row.append(x); dlg.append(row);
+      dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+    });
+  }
+  const mapLink = (lat: number, lng: number, text: string) => { const a = adm.el('a', text); a.href = `https://www.google.com/maps?q=${lat},${lng}`; a.target = '_blank'; a.rel = 'noopener'; return a; };
+
+  // within-radius cell: distance vs the site's radius
+  function radiusCell(p: any, site: any) {
+    const td = adm.el('td');
+    if (!p) { td.textContent = '-'; return td; }
+    if (!site) { td.textContent = p.distance + ' ม.'; return td; }
+    const inside = p.distance <= site.radius;
+    td.append(adm.el('b', inside ? '✓ ในรัศมี' : '✗ นอกรัศมี', inside ? 'sd-in' : 'sd-out'), adm.el('div', `${p.distance} ม. / ${site.radius} ม.`, 'sub'));
+    return td;
+  }
+
+  async function load() {
+    root.textContent = '';
+    const r = await adm.call('/att/report', { month, id });
+    const s = r.ok && r.d.staff[0];
+    if (!s) { root.append(adm.el('p', 'ไม่พบพนักงานรายนี้')); return; }
+    const site = r.d.site;
+    const head = adm.el('div', '', 'visit adm-card sd-head');
+    head.append(adm.el('h2', s.name), adm.el('p', '@' + s.username, 'sub'));
+    const meta = adm.el('ul', '', 'sd-meta');
+    for (const t of [s.role, 'กะ ' + s.shift.replace('-', '–'), 'วันทำงาน ' + String(s.workdays).split(',').filter(Boolean).map((d: string) => DN[Number(d)]).join(' '), site ? `${site.name} (รัศมี ${site.radius} ม.)` : 'ยังไม่ตั้งสถานที่']) if (t) meta.append(adm.el('li', t));
+    head.append(meta);
+    if (site) { const p = adm.el('p'); p.append(mapLink(site.lat, site.lng, 'ดูตำแหน่งสถานที่ทำงานบนแผนที่')); head.append(p); }
+    root.append(head);
+
+    const bar = adm.el('div', '', 'sd-bar');
+    const lab = adm.el('label', 'เดือน'); const mi = document.createElement('input'); mi.type = 'month'; mi.value = month;
+    mi.onchange = () => { if (mi.value) { month = mi.value; load(); } };
+    lab.append(mi); bar.append(lab); root.append(bar);
+
+    const tiles = adm.el('div', '', 'sd-tiles');
+    const T = s.tot; const attempts = r.d.attempts || [];
+    for (const [l, v, bad] of [['มาทำงาน', T.present, 0], ['สาย', T.late, 1], ['ขาดงาน', T.absent, 1], ['ลา', T.leave, 0], ['ออกก่อนเวลา', T.early, 1], ['พยายามนอกรัศมี', attempts.length, 1]] as any[]) {
+      const t = adm.el('div', '', 'sd-tile' + (bad && v ? ' bad' : '')); t.append(adm.el('small', l), adm.el('b', String(v))); tiles.append(t);
+    }
+    root.append(tiles);
+
+    root.append(adm.el('h3', 'บันทึกเข้า-ออกงานรายวัน'));
+    const card = adm.el('div', '', 'visit adm-card sd-wrap');
+    const tb = adm.el('table', '', 'sd-tbl');
+    const hr = adm.el('tr'); for (const h of ['วันที่', 'สถานะ', 'เข้างาน', 'ตำแหน่งตอนเข้า', 'ออกงาน', 'ตำแหน่งตอนออก', '']) hr.append(adm.el('th', h)); tb.append(hr);
+    if (!s.days.length) { const er = adm.el('tr'); er.append(adm.el('td', 'ไม่มีข้อมูลในเดือนนี้')); tb.append(er); }
+    for (const x of [...s.days].reverse()) {
+      const tr = adm.el('tr'); const [lab2, cls] = STAT[x.status] || ['', ''];
+      tr.append(adm.el('td', dfull(x.day)));
+      tr.append(adm.el('td', lab2 + (x.status === 'late' ? ` ${x.in.late} น.` : x.leave ? ` (${x.leave.type})` : ''), cls));
+      tr.append(adm.el('td', x.in ? hhmm(x.in.at) : '-'), radiusCell(x.in, site));
+      tr.append(adm.el('td', x.out ? hhmm(x.out.at) + (x.out.early ? ' (ก่อนเวลา)' : '') : '-'), radiusCell(x.out, site));
+      const ac = adm.el('td');
+      if (x.in) { const b = adm.el('button', 'รูปเข้า', 'xdel'); b.type = 'button'; b.onclick = () => pic(x.in.id, `${s.name} · เข้างาน ${hhmm(x.in.at)}`); ac.append(b, ' ', mapLink(x.in.lat, x.in.lng, 'แผนที่')); }
+      if (x.out) { const b = adm.el('button', 'รูปออก', 'xdel'); b.type = 'button'; b.onclick = () => pic(x.out.id, `${s.name} · ออกงาน ${hhmm(x.out.at)}`); ac.append(' ', b); }
+      tr.append(ac); tb.append(tr);
+      if (x.rounds > 1 || (x.punches || []).length > 2) {
+        const sr = adm.el('tr'); const sc = adm.el('td'); sc.colSpan = 7; sc.append(adm.el('small', `${x.rounds} รอบ: `));
+        for (const pn of x.punches) { const b = adm.el('button', (pn.kind === 'in' ? 'เข้า ' : 'ออก ') + hhmm(pn.at), 'xdel'); b.type = 'button'; b.onclick = () => pic(pn.id, `${s.name} · ${pn.kind === 'in' ? 'เข้างาน' : 'ออกงาน'} ${hhmm(pn.at)}`); sc.append(b, ' '); }
+        sr.append(sc); tb.append(sr);
+      }
+    }
+    card.append(tb); root.append(card);
+
+    root.append(adm.el('h3', 'ความพยายามลงเวลาที่ถูกปฏิเสธ'));
+    const ac = adm.el('div', '', 'visit adm-card sd-wrap');
+    if (!attempts.length) ac.append(adm.el('p', 'ไม่มีในเดือนนี้'));
+    else {
+      const t2 = adm.el('table', '', 'sd-tbl'); const h3 = adm.el('tr'); for (const h of ['เวลา', 'ประเภท', 'เหตุผล', 'ระยะห่าง', 'ความแม่นยำ GPS', '']) h3.append(adm.el('th', h)); t2.append(h3);
+      for (const a of attempts) {
+        const tr = adm.el('tr');
+        tr.append(adm.el('td', dtime(a.at)), adm.el('td', a.kind === 'in' ? 'เข้างาน' : 'ออกงาน'), adm.el('td', REASON[a.reason] || a.reason, 'sd-out'), adm.el('td', a.distance != null ? a.distance + ' ม.' : '-'), adm.el('td', a.accuracy != null ? '±' + Math.round(a.accuracy) + ' ม.' : '-'));
+        const m = adm.el('td'); if (a.lat != null) m.append(mapLink(a.lat, a.lng, 'แผนที่')); tr.append(m); t2.append(tr);
+      }
+      ac.append(t2);
+    }
+    root.append(ac);
+  }
+  adm.ready(load);
+</script>

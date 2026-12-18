@@ -1,0 +1,115 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="บันทึกการดูแล" need="updates">
+  <div class="upl">
+  <form id="fUp" class="visit adm-card narrow">
+    <label>ผู้ป่วย<select id="resSel"></select></label>
+    <label>ประเภท
+      <select name="kind" id="kindSel">
+        <option value="daily">สรุปประจำวัน (กรอกครบทุกหมวด)</option><option value="health">สุขภาพ (สัญญาณชีพ)</option><option value="meal">อาหาร</option>
+        <option value="activity">กิจกรรม</option><option value="appointment">นัดหมาย</option><option value="notice">แจ้งให้ทราบ</option>
+      </select>
+    </label>
+    <div id="careFields"></div>
+    <label>ข้อสังเกตเพิ่มเติม <small>(ไม่บังคับถ้ากรอกช่องด้านบนแล้ว)</small><textarea name="body" id="bodyTxt" rows="3" maxlength="1500" placeholder="เช่น วันนี้ทำกายภาพได้ดี ญาติโทรมาคุยแล้วอารมณ์ดี"></textarea></label>
+    <button class="btn gold" type="submit">โพสต์ให้ญาติเห็น</button>
+    <p class="status" id="upMsg" role="status"></p>
+  </form>
+  <div class="upr">
+    <h3>บันทึกล่าสุด</h3>
+    <div id="upList" class="feed"></div>
+  </div>
+  </div>
+</AdminShell>
+<style is:global>
+  .upl { display: grid; gap: 22px; align-items: start; }
+  .upr h3 { margin-top: 0 !important; }
+  @media (min-width: 1100px) { .upl { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } .upl form.narrow { max-width: none; } .upr { position: sticky; top: 84px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 4px; } }
+  .care-group { border: 1px solid var(--gold-soft); border-radius: 14px; padding: 4px 14px 8px; margin: 12px 0; background: #fff; }
+  .care-group h4 { margin: 10px 0 2px; }
+  .care-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .care-grid label small { color: var(--muted); }
+  @media (max-width: 480px) { .care-grid:not(.care-nums) { grid-template-columns: 1fr; } .care-nums label { font-size: .9rem; } }
+  .care-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; padding: 0; list-style: none; }
+  .care-chips li { padding: 3px 10px; border-radius: 999px; background: var(--cream-2); border: 1px solid var(--gold-soft); font-size: .9rem; }
+  .care-chips b { font-weight: 600; }
+</style>
+<script>
+  import { GROUPS, cleanCare, careRows } from '../../data/care';
+  const adm = (window as any).adm;
+  const sel = document.getElementById('resSel') as HTMLSelectElement;
+  const kindSel = document.getElementById('kindSel') as HTMLSelectElement;
+  const fields = document.getElementById('careFields') as HTMLElement;
+  let data: any = { residents: [], updates: [] };
+
+  // build the fixed fields from the shared spec
+  const boxes: { el: HTMLElement; kinds: string[] }[] = [];
+  for (const g of GROUPS) {
+    const wrap = adm.el('fieldset', '', 'care-group');
+    wrap.append(adm.el('h4', g.title));
+    const grid = adm.el('div', '', 'care-grid' + (g.nums ? ' care-nums' : ''));
+    for (const n of g.nums || []) {
+      const l = adm.el('label', n.label + ' '); l.append(adm.el('small', `(${n.unit})`));
+      const i = document.createElement('input'); i.type = 'number'; i.inputMode = n.step ? 'decimal' : 'numeric';
+      i.name = 'c_' + n.key; i.min = String(n.min); i.max = String(n.max); i.step = String(n.step || 1);
+      l.append(i); grid.append(l);
+    }
+    for (const s of g.sels || []) {
+      const l = adm.el('label', s.label);
+      const e = document.createElement('select'); e.name = 'c_' + s.key;
+      const o0 = adm.el('option', '— ไม่ระบุ —'); o0.value = ''; e.append(o0);
+      for (const op of s.options) { const o = adm.el('option', op); o.value = op; e.append(o); }
+      l.append(e); grid.append(l);
+    }
+    wrap.append(grid); fields.append(wrap); boxes.push({ el: wrap, kinds: g.kinds });
+  }
+  const showFor = () => { for (const b of boxes) b.el.hidden = !b.kinds.includes(kindSel.value); };
+  kindSel.onchange = showFor; showFor();
+
+  function draw() {
+    const rid = Number(sel.value);
+    const list = document.getElementById('upList')!; list.textContent = '';
+    for (const u of data.updates.filter((x: any) => x.resident_id === rid)) {
+      const a = adm.el('article', '', 'fitem k-' + u.kind);
+      const h = adm.el('header');
+      const x = adm.el('button', 'ลบ', 'xdel'); x.type = 'button';
+      x.onclick = async () => { if (confirm('ลบบันทึกนี้?')) { await adm.call('/update/delete', { id: u.id }); load(rid); } };
+      h.append(adm.el('b', adm.kinds[u.kind] || u.kind), adm.el('time', adm.fmt(u.created_at)), x);
+      a.append(h);
+      if (u.recorded_by) a.append(adm.el('p', 'บันทึกโดย ' + u.recorded_by + (u.recorded_user && u.recorded_user !== 'admin' ? ' (@' + u.recorded_user + ')' : ''), 'sub'));
+      const rows = careRows(u.data);
+      if (rows.length) { const ul = adm.el('ul', '', 'care-chips'); for (const [k, v] of rows) { const li = adm.el('li'); li.append(adm.el('b', k + ' '), v); ul.append(li); } a.append(ul); }
+      if (u.body) a.append(adm.el('p', u.body));
+      if (u.vitals) a.append(adm.el('p', u.vitals, 'vit'));
+      list.append(a);
+    }
+  }
+  async function load(keep?: number) {
+    const r = await adm.call('/data'); data = r.d;
+    const cur = keep ?? (Number(sel.value) || Number(new URLSearchParams(location.search).get('r')) || 0);
+    sel.textContent = '';
+    for (const x of data.residents) { const o = adm.el('option', `${x.name} — ${x.branch}`); o.value = String(x.id); sel.append(o); }
+    if (cur && data.residents.some((x: any) => x.id === cur)) sel.value = String(cur);
+    draw();
+  }
+  adm.ready(() => {
+    load(); sel.onchange = draw;
+    document.getElementById('fUp')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement;
+      const raw: Record<string, string> = {};
+      for (const el of fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name^="c_"]')) {
+        if ((el.closest('fieldset') as HTMLElement).hidden) continue;
+        if (el.value !== '') raw[el.name.slice(2)] = el.value;
+      }
+      const care = cleanCare(raw);
+      if (Object.keys(care).length < Object.keys(raw).length) { document.getElementById('upMsg')!.textContent = 'มีค่าที่อยู่นอกช่วงที่เป็นไปได้ กรุณาตรวจตัวเลขอีกครั้ง'; return; }
+      const text = (document.getElementById('bodyTxt') as HTMLTextAreaElement).value.trim();
+      if (!text && !Object.keys(care).length) { document.getElementById('upMsg')!.textContent = 'กรุณากรอกอย่างน้อย 1 ช่อง หรือพิมพ์ข้อสังเกต'; return; }
+      const r = await adm.call('/update', { kind: kindSel.value, body: text, data: care, resident_id: Number(sel.value) });
+      document.getElementById('upMsg')!.textContent = r.ok ? 'โพสต์แล้ว' + (r.d.notified ? ` · แจ้งเตือนทางไลน์ ${r.d.notified} คน` : '') + (r.d.pushed ? ` · แจ้งเตือนทางเว็บ ${r.d.pushed} เครื่อง` : '') : 'โพสต์ไม่สำเร็จ';
+      if (r.ok) { f.reset(); showFor(); load(Number(sel.value)); }
+    });
+  });
+</script>

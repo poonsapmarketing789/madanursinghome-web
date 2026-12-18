@@ -8,15 +8,21 @@ import '@fontsource/anuphan/thai-400.css';
 import '@fontsource/anuphan/thai-600.css';
 import '@fontsource/anuphan/latin-400.css';
 import '@fontsource/anuphan/latin-600.css';
+import anu400 from '@fontsource/anuphan/files/anuphan-thai-400-normal.woff2?url';
+import anu600 from '@fontsource/anuphan/files/anuphan-thai-600-normal.woff2?url';
+import plex500 from '@fontsource/ibm-plex-sans-thai/files/ibm-plex-sans-thai-thai-500-normal.woff2?url';
+import plex600 from '@fontsource/ibm-plex-sans-thai/files/ibm-plex-sans-thai-thai-600-normal.woff2?url';
 import '../styles/global.css';
 import { Image } from 'astro:assets';
 import logo from '../assets/logo.png';
-import { site, testMode } from '../data/site';
+import { site, testMode, branchNote } from '../data/site';
 import Icon from '../components/Icon.astro';
 import ContactList from '../components/ContactList.astro';
+import Assist from '../components/Assist.astro';
 
-interface Props { title: string; description: string; }
-const { title, description } = Astro.props;
+interface Props { title: string; description: string; noindex?: boolean; staff?: boolean; family?: boolean; }
+const { title, description, noindex = false, staff = false, family = false } = Astro.props;
+const bare = staff || family;
 const path = Astro.url.pathname;
 const canonical = new URL(path, site.url).href;
 const fullTitle = path === u('/') ? title : `${title} | ${site.name}`;
@@ -25,7 +31,10 @@ const nav = [
   ['/rooms/', 'ห้องพักและราคา'],
   ['/services/', 'บริการ'],
   ['/gallery/', 'แกลเลอรี่'],
+  ['/tour/', 'ทัวร์เสมือน'],
+  ['/visit/', 'นัดเยี่ยมชม'],
   ['/contact/', 'ติดต่อ'],
+  ['/portal/', 'สำหรับญาติ'],
 ].map(([h, l]) => [u(h), l]);
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -34,14 +43,22 @@ const jsonLd = {
   alternateName: site.nameTh,
   url: site.url,
   telephone: site.phones.map((p) => p.tel),
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: '129 หมู่ 19 ต.เมืองพาน',
-    addressLocality: 'อ.พาน',
-    addressRegion: 'เชียงราย',
-    postalCode: '57120',
-    addressCountry: 'TH',
-  },
+  department: [
+    {
+      '@type': 'NursingHome',
+      name: 'MADA Nursinghome สาขาพาน เชียงราย',
+      telephone: site.phones.map((p) => p.tel),
+      hasMap: site.maps[0].url,
+      address: { '@type': 'PostalAddress', streetAddress: '129 หมู่ 19 ต.เมืองพาน', addressLocality: 'อ.พาน', addressRegion: 'เชียงราย', postalCode: '57120', addressCountry: 'TH' },
+    },
+    {
+      '@type': 'NursingHome',
+      name: 'MADA Nursinghome สาขาสันทราย เชียงใหม่',
+      telephone: site.phones.map((p) => p.tel),
+      hasMap: site.maps[1].url,
+      address: { '@type': 'PostalAddress', streetAddress: '210/38 หมู่ 2 ซอยหมู่บ้านดลพร เทศบาลเมืองแม่โจ้', addressLocality: 'อ.สันทราย', addressRegion: 'เชียงใหม่', postalCode: '50210', addressCountry: 'TH' },
+    },
+  ],
   priceRange: `เริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน`,
 };
 ---
@@ -52,33 +69,40 @@ const jsonLd = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    {testMode ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical} />}
+    {testMode || noindex ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical} />}
     <link rel="icon" type="image/png" href={u('/favicon.png')} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content="th_TH" />
-    <meta name="theme-color" content="#6a3fa0" />
+    <meta name="theme-color" content="#5b21b6" />
+    <script is:inline>document.documentElement.dataset.theme="bright";try{var a=JSON.parse(localStorage.getItem("mada-a11y")||"{}");document.documentElement.dataset.fs=String(a.fs||0);if(a.hc)document.documentElement.dataset.contrast="high"}catch(e){}</script>
+    {[anu400, anu600, plex500, plex600].map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin />)}
+    <script is:inline>document.documentElement.classList.add('js')</script>
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   </head>
-  <body>
+  <body class={bare ? 'staff' : undefined}>
     <header class="top">
       <div class="wrap">
-        <a class="brand" href={u('/')}>
+        <a class="brand" href={staff ? u('/admin/') : family ? u('/portal/') : u('/')}>
           <Image src={logo} alt="" width={88} height={88} />
           <span>{site.name}</span>
         </a>
         <button class="menu-btn" type="button" aria-label="เปิดเมนู" aria-expanded="false" aria-controls="main-nav">
           <span></span><span></span><span></span>
         </button>
-        <nav id="main-nav" aria-label="เมนูหลัก">
+        {staff ? null : family ? <slot name="top" /> : <nav id="main-nav" aria-label="เมนูหลัก">
           <ul>
             {nav.map(([href, label]) => (
               <li><a href={href} aria-current={path === href ? 'page' : undefined}>{label}</a></li>
             ))}
           </ul>
-        </nav>
+        </nav>}
+        {!bare && <div class="lang" role="group" aria-label="เลือกภาษา">
+          <button type="button" class="on" aria-pressed="true" lang="th">TH</button>
+          <button type="button" aria-pressed="false" lang="en" title="English — coming soon">EN</button>
+        </div>}
       </div>
     </header>
     <script>
@@ -91,28 +115,57 @@ const jsonLd = {
       });
     </script>
 
+    <script>
+      // Gentle fade-up as sections scroll into view. Failsafe shows everything after 4s.
+      const els = [...document.querySelectorAll('main section:not(.hero) .wrap > *, main .strip .box')];
+      els.forEach((e) => e.classList.add('reveal'));
+      const io = new IntersectionObserver(
+        (entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }),
+        { threshold: 0.12 },
+      );
+      els.forEach((e) => io.observe(e));
+      setTimeout(() => els.forEach((e) => e.classList.add('in')), 4000);
+    </script>
+
     <main><slot /></main>
 
-    <footer>
-      <div class="wrap grid">
-        <div>
-          <h3>{site.name}</h3>
-          <p>{site.nameTh}<br />{site.tagline}</p>
+    {!bare && <footer class="mfoot">
+      <div class="wrap">
+        <div class="mf-brand">
+          <Image class="mf-logo" src={logo} alt="" width={120} height={120} />
+          <span class="mf-name">{site.name}</span>
+          <span class="mf-th">{site.nameTh}</span>
+          <span class="mf-orn" aria-hidden="true"></span>
+          <p>{site.tagline}</p>
         </div>
-        <div>
-          <h3>ติดต่อ</h3>
-          <ContactList only={['address', 'phone', 'line', 'facebook']} />
-        </div>
-        <div>
-          <h3>ลิงก์</h3>
-          <p>{nav.map(([href, label]) => (<><a href={href}>{label}</a><br /></>))}</p>
-        </div>
-      </div>
-    </footer>
 
-    <div class="callbar">
-      <a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทรเลย</a>
-      {site.lineUrl ? <a class="btn line" href={site.lineUrl}><Icon name="line" />ทัก LINE</a> : <a class="btn ghost" href={u('/contact/')}>นัดเยี่ยมชม</a>}
-    </div>
+        <div class="mf-sec">
+          <p class="mf-title"><span>ช่องทางติดต่อ</span></p>
+          <ul class="mf-list">
+            <li><a href={`tel:${site.phones[0].tel}`}><span class="mf-ic"><Icon name="phone" /></span><span class="mf-tx"><small>โทรศัพท์</small><b>{site.phones[0].display}</b></span></a></li>
+            <li><a href={site.lineUrl}><span class="mf-ic"><Icon name="line" /></span><span class="mf-tx"><small>LINE</small><b>{site.lineId}</b></span></a></li>
+            <li><a href={site.facebookUrl}><span class="mf-ic"><Icon name="facebook" /></span><span class="mf-tx"><small>Facebook</small><b>{site.facebookName}</b></span></a></li>
+          </ul>
+        </div>
+
+        <div class="mf-sec">
+          <p class="mf-title"><span>สาขาของเรา</span></p>
+          <div class="mf-cards">
+            <div class="mf-card"><span class="mf-ic"><Icon name="pin" /></span><h5>สาขาพาน เชียงราย</h5><p>{site.address}</p><a class="mf-gps" href={site.maps[0].url}>ดูแผนที่ GPS</a></div>
+            <div class="mf-card"><span class="mf-ic"><Icon name="pin" /></span><h5>สาขาสันทราย เชียงใหม่</h5><p>{site.addressSansai}</p><a class="mf-gps" href={site.maps[1].url}>ดูแผนที่ GPS</a></div>
+          </div>
+        </div>
+
+        <p class="mf-base">© {new Date().getFullYear()} {site.name}</p>
+      </div>
+    </footer>}
+
+    {!bare && <Assist />}
+
+    {!bare && <div class="callbar">
+      <div class="cb-text"><b>ปรึกษาบริการ</b><span>ทีมพยาบาลพร้อมให้คำแนะนำ</span></div>
+      <a class="cb-btn cb-call" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทรด่วน</a>
+      {site.lineUrl ? <a class="cb-btn cb-line" href={site.lineUrl}><Icon name="line" />แชท LINE</a> : <a class="cb-btn cb-call" href={u('/visit/')}>นัดเยี่ยมชม</a>}
+    </div>}
   </body>
 </html>

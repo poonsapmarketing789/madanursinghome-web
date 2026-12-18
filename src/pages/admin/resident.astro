@@ -1,0 +1,53 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="จัดการผู้ป่วย" need="residents">
+  <h3>เพิ่มผู้ป่วยใหม่</h3>
+  <form id="fRes" class="visit adm-card narrow">
+    <label>ชื่อที่แสดงให้ญาติเห็น<input name="name" required maxlength="80" placeholder="เช่น คุณยายสมศรี" /></label>
+    <label>สาขา
+      <select name="branch"><option>สาขาพาน เชียงราย</option><option>สาขาสันทราย เชียงใหม่</option></select>
+    </label>
+    <label>ห้อง<input name="room" maxlength="40" /></label>
+    <label>โปรแกรมการดูแล<input name="program" maxlength="80" placeholder="เช่น ดูแลผู้ป่วยติดเตียง" /></label>
+    <button class="btn gold" type="submit">เพิ่มผู้ป่วย</button>
+    <p class="status" id="resMsg" role="status"></p>
+  </form>
+  <h3>ผู้ป่วยทั้งหมด</h3>
+  <div id="resList" class="adm-list"></div>
+</AdminShell>
+<script>
+  const adm = (window as any).adm;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  async function draw() {
+    const d = await adm.call('/data');
+    const list = document.getElementById('resList')!; list.textContent = '';
+    for (const r of d.d.residents) {
+      const c = adm.el('div', '', 'visit adm-card');
+      const nm = adm.el('a', r.name); nm.href = base + '/admin/patient/?id=' + r.id; nm.style.cssText = 'font-weight:700;color:var(--deep);font-size:1.1rem';
+      c.append(nm, adm.el('p', [r.branch, r.room && 'ห้อง ' + r.room, r.program].filter(Boolean).join(' · '), 'sub'));
+      const a = adm.el('a', '+ เพิ่มญาติ', 'xdel'); a.href = base + '/admin/family/?r=' + r.id;
+      const del = adm.el('button', 'ลบ', 'xdel'); del.type = 'button';
+      del.onclick = async () => { if (confirm('ลบ ' + r.name + ' พร้อมบันทึกและสิทธิ์ญาติทั้งหมด? ย้อนกลับไม่ได้')) { await adm.call('/resident/delete', { id: r.id }); draw(); } };
+      const dt = adm.el('a', 'รายละเอียด', 'xdel'); dt.href = nm.href;
+      const ed = adm.el('button', 'แก้ไข', 'xdel'); ed.type = 'button';
+      ed.onclick = () => adm.edit('แก้ไขข้อมูลผู้ป่วย', [
+        { name: 'name', label: 'ชื่อที่แสดงให้ญาติเห็น', value: r.name, required: true },
+        { name: 'branch', label: 'สาขา', value: r.branch, options: [{ v: 'สาขาพาน เชียงราย', t: 'สาขาพาน เชียงราย' }, { v: 'สาขาสันทราย เชียงใหม่', t: 'สาขาสันทราย เชียงใหม่' }] },
+        { name: 'room', label: 'ห้อง', value: r.room, max: 40 },
+        { name: 'program', label: 'โปรแกรมการดูแล', value: r.program },
+      ], async (f) => { const x = await adm.call('/resident/update', { id: r.id, ...f }); return x.ok ? (draw(), '') : 'บันทึกไม่สำเร็จ'; });
+      c.append(dt, ' ', ed, ' ', a, ' ', del); list.append(c);
+    }
+  }
+  adm.ready(() => {
+    draw();
+    document.getElementById('fRes')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement;
+      const r = await adm.call('/resident', Object.fromEntries(new FormData(f)));
+      document.getElementById('resMsg')!.textContent = r.ok ? 'เพิ่มแล้ว — ต่อไปเพิ่มญาติได้ที่แท็บ "เพิ่มญาติ"' : 'เพิ่มไม่สำเร็จ';
+      if (r.ok) { f.reset(); draw(); }
+    });
+  });
+</script>

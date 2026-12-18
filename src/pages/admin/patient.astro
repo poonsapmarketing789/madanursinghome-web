@@ -1,0 +1,83 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="รายละเอียดผู้ป่วย" need="residents">
+  <p><a class="pt-back" id="pBack" href="../resident/">‹ กลับรายชื่อผู้ป่วย</a></p>
+  <div id="pBody"><p class="sub">กำลังโหลด…</p></div>
+</AdminShell>
+<style is:global>
+  .pt-back { font-weight: 600; color: var(--deep); text-decoration: none; }
+  .pd-head { border-top: 5px solid var(--gold-2); }
+  .pd-head h2 { margin: 0 0 4px; color: var(--deep); }
+  .pd-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; padding: 0; list-style: none; }
+  .pd-meta li { padding: 4px 12px; border-radius: 999px; background: var(--cream-2); border: 1px solid var(--gold-soft); font-size: .92rem; }
+  .pd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pd-grid2 { display: grid; gap: 18px; margin-top: 18px; align-items: start; }
+  @media (min-width: 1000px) { .pd-grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } }
+  .pd-fam { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .pd-fam:last-child { border-bottom: 0; }
+  .pd-fam a { color: var(--deep); font-weight: 600; }
+  .pd-empty { color: var(--muted); }
+</style>
+<script>
+  import { careRows } from '../../data/care';
+  const adm = (window as any).adm;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const id = Number(new URLSearchParams(location.search).get('id'));
+  document.getElementById('pBack')!.setAttribute('href', base + '/admin/resident/');
+  async function draw() {
+    const root = document.getElementById('pBody')!; root.textContent = '';
+    const d = (await adm.call('/data')).d;
+    const r = d.residents.find((x: any) => x.id === id);
+    if (!r) { root.append(adm.el('p', 'ไม่พบผู้ป่วยรายนี้', 'pd-empty')); return; }
+    const fams = d.families.filter((f: any) => f.resident_id === id);
+    const ups = d.updates.filter((u: any) => u.resident_id === id);
+
+    const head = adm.el('div', '', 'visit adm-card pd-head');
+    head.append(adm.el('h2', r.name));
+    const meta = adm.el('ul', '', 'pd-meta');
+    for (const t of [r.branch, r.room && 'ห้อง ' + r.room, r.program].filter(Boolean)) meta.append(adm.el('li', t));
+    head.append(meta);
+    const act = adm.el('div', '', 'pd-actions');
+    const a1 = adm.el('a', '+ เพิ่มญาติ', 'btn gold'); a1.href = base + '/admin/family/?r=' + id;
+    const a2 = adm.el('a', 'บันทึกการดูแล', 'btn'); a2.href = base + '/admin/updates/?r=' + id;
+    const ed = adm.el('button', 'แก้ไขข้อมูล', 'btn'); ed.type = 'button';
+    ed.onclick = () => adm.edit('แก้ไขข้อมูลผู้ป่วย', [
+        { name: 'name', label: 'ชื่อที่แสดงให้ญาติเห็น', value: r.name, required: true },
+        { name: 'branch', label: 'สาขา', value: r.branch, options: [{ v: 'สาขาพาน เชียงราย', t: 'สาขาพาน เชียงราย' }, { v: 'สาขาสันทราย เชียงใหม่', t: 'สาขาสันทราย เชียงใหม่' }] },
+        { name: 'room', label: 'ห้อง', value: r.room, max: 40 },
+        { name: 'program', label: 'โปรแกรมการดูแล', value: r.program },
+      ], async (f) => { const x = await adm.call('/resident/update', { id: r.id, ...f }); return x.ok ? (draw(), '') : 'บันทึกไม่สำเร็จ'; });
+    const del = adm.el('button', 'ลบผู้ป่วย', 'xdel'); del.type = 'button';
+    del.onclick = async () => { if (confirm('ลบ ' + r.name + ' พร้อมบันทึกและสิทธิ์ญาติทั้งหมด? ย้อนกลับไม่ได้')) { await adm.call('/resident/delete', { id }); location.href = base + '/admin/resident/'; } };
+    act.append(ed, a1, a2, del); head.append(act); root.append(head);
+
+    const grid = adm.el('div', '', 'pd-grid2');
+    const left = adm.el('div');
+    left.append(adm.el('h3', `ญาติที่เข้าดูได้ (${fams.length})`));
+    const fc = adm.el('div', '', 'visit adm-card');
+    if (!fams.length) fc.append(adm.el('p', 'ยังไม่มีบัญชีญาติ', 'pd-empty'));
+    for (const f of fams) {
+      const row = adm.el('div', '', 'pd-fam'); row.append(adm.el('b', f.name));
+      if (f.phone) { const t = adm.el('a', f.phone); t.href = 'tel:' + f.phone; row.append(t); }
+      fc.append(row);
+    }
+    left.append(fc);
+    const right = adm.el('div');
+    right.append(adm.el('h3', `บันทึกล่าสุด (${ups.length})`));
+    const feed = adm.el('div', '', 'feed');
+    if (!ups.length) feed.append(adm.el('p', 'ยังไม่มีบันทึกการดูแล', 'pd-empty'));
+    for (const u of ups.slice(0, 15)) {
+      const art = adm.el('article', '', 'fitem k-' + u.kind);
+      const h = adm.el('header'); h.append(adm.el('b', adm.kinds[u.kind] || u.kind), adm.el('time', adm.fmt(u.created_at))); art.append(h);
+      if (u.recorded_by) art.append(adm.el('p', 'บันทึกโดย ' + u.recorded_by, 'sub'));
+      const rows = careRows(u.data);
+      if (rows.length) { const ul = adm.el('ul', '', 'care-chips'); for (const [k, v] of rows) { const li = adm.el('li'); li.append(adm.el('b', k + ' '), v); ul.append(li); } art.append(ul); }
+      if (u.body) art.append(adm.el('p', u.body));
+      feed.append(art);
+    }
+    right.append(feed);
+    grid.append(left, right); root.append(grid);
+  }
+  adm.ready(draw);
+</script>

@@ -1,0 +1,105 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="จัดการญาติ" need="family">
+  <div class="visit adm-card narrow">
+    <label>ผู้ป่วยที่ญาติจะเข้าดูได้<select id="resSel"></select></label>
+    <form id="fFam">
+      <label>ชื่อญาติ<input name="name" required maxlength="80" /></label>
+      <label>เบอร์โทร (ใช้เข้าสู่ระบบ)<input name="phone" type="tel" inputmode="tel" required maxlength="20" /></label>
+      <button class="btn gold" type="submit">สร้างรหัสเข้าใช้งาน</button>
+    </form>
+    <div id="codeBox" class="codebox" hidden></div>
+  </div>
+  <h3>ญาติของผู้ป่วยคนนี้</h3>
+  <ul id="famList" class="fam"></ul>
+  <h3>ไลน์ที่แอดเข้ามา</h3>
+  <p class="hint" id="lineHint">รายชื่อคนที่แอดไลน์ศูนย์ ถ้ารู้ว่าเป็นญาติของใคร เลือกบัญชีญาติแล้วกดผูก ระบบจะแจ้งเตือนทางไลน์เมื่อมีบันทึกการดูแลใหม่ (ไม่มีรายละเอียดสุขภาพในไลน์) ควรยืนยันตัวตนทางโทรศัพท์ก่อนผูก</p>
+  <div id="lineList" class="adm-list"></div>
+</AdminShell>
+<script>
+  const adm = (window as any).adm;
+  const sel = document.getElementById('resSel') as HTMLSelectElement;
+  let data: any = { residents: [], families: [] };
+  let lines: any[] = [];
+  function draw() {
+    const rid = Number(sel.value);
+    const fam = document.getElementById('famList')!; fam.textContent = '';
+    const mine = data.families.filter((x: any) => x.resident_id === rid);
+    if (!mine.length) fam.append(adm.el('li', 'ยังไม่มีญาติ'));
+    for (const f of mine) {
+      const ln = lines.filter((c) => c.family_id === f.id);
+      const li = adm.el('li', `${f.name} · ${f.phone} `);
+      li.append(adm.el('span', ln.length ? `ไลน์: ${ln.map((c) => (c.display_name || 'ไม่มีชื่อ') + ' …' + c.id.slice(-4) + (c.notify ? '' : ' (ปิดแจ้งเตือน)')).join(', ')}` : 'ยังไม่ผูกไลน์', 'tag'), ' ');
+      const ed = adm.el('button', 'แก้ไข'); ed.type = 'button';
+      ed.onclick = () => adm.edit('แก้ไขข้อมูลญาติ', [
+        { name: 'name', label: 'ชื่อญาติ', value: f.name, required: true },
+        { name: 'phone', label: 'เบอร์โทร (ใช้เข้าสู่ระบบ)', value: f.phone, type: 'tel', max: 20, required: true },
+        { name: 'resident_id', label: 'ผู้ป่วยที่เข้าดูได้', value: String(f.resident_id), options: data.residents.map((x: any) => ({ v: String(x.id), t: x.name + ' — ' + x.branch })) },
+      ], async (v) => {
+        const x = await adm.call('/family/update', { id: f.id, ...v, resident_id: Number(v.resident_id) });
+        if (!x.ok) return x.d.error === 'phone_taken' ? 'เบอร์นี้ลงทะเบียนแล้ว' : 'ข้อมูลไม่ถูกต้อง';
+        await load(Number(v.resident_id)); return '';
+      });
+      const reset = adm.el('button', 'รีเซ็ตรหัส'); reset.type = 'button';
+      reset.onclick = async () => { const r = await adm.call('/family/reset', { id: f.id }); if (r.ok) adm.showCode(document.getElementById('codeBox'), `รหัสใหม่ของ ${f.name} (แสดงครั้งเดียว)`, r.d.code); };
+      const del = adm.el('button', 'ลบ'); del.type = 'button';
+      del.onclick = async () => { if (confirm('ลบสิทธิ์เข้าดูของ ' + f.name + ' ?')) { await adm.call('/family/delete', { id: f.id }); load(rid); } };
+      li.append(ed, reset, del); fam.append(li);
+    }
+  }
+  async function drawLine() {
+    const r = await adm.call('/line');
+    if (r.ok) { const had = JSON.stringify(lines); lines = r.d.contacts; if (had !== JSON.stringify(lines)) draw(); }
+    const box = document.getElementById('lineList')!; box.textContent = '';
+    if (!r.ok) return;
+    if (!r.d.configured) document.getElementById('lineHint')!.textContent = 'ยังไม่ได้ตั้งค่า LINE ในระบบ (ต้องตั้ง LINE_CHANNEL_SECRET และ LINE_CHANNEL_ACCESS_TOKEN)';
+    if (!r.d.contacts.length) box.append(adm.el('p', 'ยังไม่มีใครแอดไลน์เข้ามา'));
+    const resName = (id: number) => data.residents.find((x: any) => x.id === id)?.name || '';
+    for (const c of r.d.contacts) {
+      const card = adm.el('div', '', 'visit adm-card');
+      card.append(adm.el('b', (c.display_name || '(ไม่มีชื่อ)') + ' …' + c.id.slice(-4)), ' ', adm.el('span', adm.fmt(c.first_seen), 'tag'));
+      if (c.family_id) {
+        card.append(adm.el('p', `ผูกกับ ${c.family_name} (${c.phone}) · ผู้ป่วย ${c.resident_name || '-'}${c.notify ? '' : ' · ปิดการแจ้งเตือน'}`));
+        const un = adm.el('button', 'ยกเลิกการผูก', 'xdel'); un.type = 'button';
+        un.onclick = async () => { if (confirm('ยกเลิกการผูกไลน์ ' + (c.display_name || '') + ' ?')) { await adm.call('/line/unbind', { id: c.id }); drawLine(); } };
+        card.append(un);
+      } else {
+        const pick = document.createElement('select'); pick.setAttribute('aria-label', 'เลือกญาติ');
+        const o0 = adm.el('option', '— เลือกญาติ —'); o0.value = ''; pick.append(o0);
+        for (const f of data.families) { const o = adm.el('option', `${f.name} (${f.phone}) · ${resName(f.resident_id)}`); o.value = String(f.id); pick.append(o); }
+        const go = adm.el('button', 'ผูกไลน์', 'xdel'); go.type = 'button';
+        go.onclick = async () => {
+          if (!pick.value) return;
+          if (!confirm(`ผูกไลน์ "${c.display_name || 'ไม่มีชื่อ'}" กับ ${pick.options[pick.selectedIndex].text} ใช่ไหม`)) return;
+          const s = await adm.call('/line/bind', { id: c.id, family_id: Number(pick.value) });
+          if (!s.ok) alert('ผูกไม่สำเร็จ');
+          drawLine();
+        };
+        card.append(pick, ' ', go);
+      }
+      box.append(card);
+    }
+  }
+  async function load(keep?: number) {
+    const r = await adm.call('/data'); data = r.d;
+    const want = keep ?? (Number(new URLSearchParams(location.search).get('r')) || 0);
+    sel.textContent = '';
+    for (const x of data.residents) { const o = adm.el('option', `${x.name} — ${x.branch}`); o.value = String(x.id); sel.append(o); }
+    if (want && data.residents.some((x: any) => x.id === want)) sel.value = String(want);
+    draw();
+    drawLine();
+  }
+  adm.ready(() => {
+    load();
+    sel.onchange = draw;
+    document.getElementById('fFam')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement; const fd: any = Object.fromEntries(new FormData(f));
+      if (!sel.value) { alert('ยังไม่มีผู้ป่วย กรุณาเพิ่มผู้ป่วยก่อน'); return; }
+      const r = await adm.call('/family', { ...fd, resident_id: Number(sel.value) });
+      if (r.ok) { adm.showCode(document.getElementById('codeBox'), `รหัสเข้าใช้งานของ ${fd.name} (แสดงครั้งเดียว จดแล้วแจ้งญาติ)`, r.d.code, 'เบอร์ที่ใช้เข้า: ' + fd.phone); f.reset(); load(Number(sel.value)); }
+      else alert(r.d.error === 'phone_taken' ? 'เบอร์นี้ลงทะเบียนแล้ว' : r.d.error === 'forbidden' ? 'ไม่มีสิทธิ์' : 'ข้อมูลไม่ถูกต้อง');
+    });
+  });
+</script>

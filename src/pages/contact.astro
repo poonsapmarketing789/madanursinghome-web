@@ -1,41 +1,28 @@
 ---
 import { u } from '../data/site';
 import Base from '../layouts/Base.astro';
-import VisitForm from '../components/VisitForm.astro';
-import Icon from '../components/Icon.astro';
-import ContactList from '../components/ContactList.astro';
+import ContactChannels from '../components/ContactChannels.astro';
 import { site } from '../data/site';
 const faqs = [
-  ['อยากเข้าเยี่ยมชมศูนย์ ต้องทำอย่างไร', `โทร ${site.phones.map((p) => p.display).join(' หรือ ')} เพื่อนัดวันและเวลาที่สะดวก`],
   ['ราคาเท่าไหร่', `เริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน ค่าบริการจริงขึ้นอยู่กับประเภทห้องและอาการของผู้ป่วย ทีมงานจะประเมินและแจ้งให้ทราบ`],
   ['ราคารวมอะไรบ้าง', site.priceIncludes],
   ['มีบริการรถพยาบาลหรือไม่', 'มีบริการรถพยาบาล'],
 ];
 ---
-<Base title="ติดต่อและวิธีเดินทาง" description={`ติดต่อ MADA Nursinghome เลขที่ 129 หมู่ 19 ต.เมืองพาน อ.พาน จ.เชียงราย 57120 โทร ${site.phones.map((p) => p.display).join(', ')}`}>
+<Base title="ติดต่อ" description={`ศูนย์กลางติดต่อ MADA Nursinghome ทั้ง 2 สาขา พาน เชียงราย และสันทราย เชียงใหม่ โทร ${site.phones.map((p) => p.display).join(', ')} พร้อมแผนที่ GPS ทั้งสองสาขา`}>
   <section class="pagehead">
     <div class="wrap">
       <p class="crumb"><a href={u('/')}>หน้าแรก</a> › ติดต่อ</p>
-      <h1>ติดต่อและนัดเยี่ยมชม</h1>
-      <div class="two">
-        <div>
-          <h2>โทรหาเรา</h2>
-          <p>
-            {site.phones.map((p) => (<><a class="btn" href={`tel:${p.tel}`}><Icon name="phone" />โทร {p.display}</a>{' '}</>))}
-          </p>
-          {site.lineUrl && <p><a class="btn line" href={site.lineUrl}><Icon name="line" />ทัก LINE {site.lineId}</a></p>}
-          <h2>ช่องทางติดต่อ</h2>
-          <p><strong>{site.name}</strong></p>
-          <ContactList only={['address', 'line', 'facebook']} />
-          {site.mapsUrl && <p><a class="btn ghost" href={site.mapsUrl}><Icon name="map" />เปิดแผนที่ Google Maps</a></p>}
-        </div>
-        <VisitForm />
+      <span class="eyebrow">Contact</span>
+      <h1>ติดต่อ</h1>
+      <div class="narrow">
+        <ContactChannels />
       </div>
     </div>
   </section>
   <section class="alt faq">
-    <div class="wrap">
-      <h2>คำถามที่พบบ่อย</h2>
+    <div class="wrap narrow">
+      <div class="head"><span class="eyebrow">FAQ</span><h2>คำถามที่พบบ่อย</h2></div>
       {faqs.map(([q, a]) => (<details><summary>{q}</summary><p>{a}</p></details>))}
     </div>
   </section>

@@ -1,0 +1,79 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="ตารางงาน" eyebrow="Work schedule">
+  <section class="cal-card" aria-label="ตารางงาน">
+    <div class="cal-head">
+      <div class="cal-title">
+        <button type="button" class="cal-nav" id="scPrev" aria-label="เดือนก่อนหน้า">‹</button>
+        <h2 id="scTitle">…</h2>
+        <button type="button" class="cal-nav" id="scNext" aria-label="เดือนถัดไป">›</button>
+        <button type="button" class="cal-today" id="scToday">วันนี้</button>
+      </div>
+      <div class="cal-tools">
+        <div class="view-tabs" role="group" aria-label="มุมมอง"><button type="button" id="scVCal" aria-pressed="true">ปฏิทิน</button><button type="button" id="scVTbl" aria-pressed="false">ตารางทุกคน</button></div>
+        <select id="scWho" aria-label="ดูปฏิทินของ"></select>
+      </div>
+    </div>
+    <div class="cal-body"><div id="scGrid"></div></div>
+  </section>
+  <div id="scDetail" class="cal-detail" hidden></div>
+  <input type="month" id="scMonth" hidden />
+  <p class="hint">ช่องที่มีมุมสีทองคือวันที่ผู้ดูแลจัดกะเฉพาะวัน ส่วนวันอื่นเป็นไปตามเวลาปกติของแต่ละคน จิ้มที่วันเพื่อดูรายละเอียด</p>
+</AdminShell>
+<script>
+  import { drawBoard, drawCalendar, cellInfo, monthTitle, GRID_CSS, type RosterData } from '../../data/rostergrid';
+  const adm = (window as any).adm;
+  const st = document.createElement('style'); st.textContent = GRID_CSS; document.head.append(st);
+  const mEl = document.getElementById('scMonth') as HTMLInputElement;
+  const bkk = () => new Date(Date.now() + 7 * 3600e3);
+  const shift = (m: string, n: number) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
+  let view: 'cal' | 'tbl' = 'cal';
+  let cur: RosterData | null = null;
+  const whoEl = document.getElementById('scWho') as HTMLSelectElement;
+  const detail = document.getElementById('scDetail') as HTMLElement;
+
+  function paint() {
+    if (!cur) return;
+    const host = document.getElementById('scGrid')!;
+    document.getElementById('scTitle')!.textContent = monthTitle(mEl.value);
+    document.getElementById('scVCal')!.setAttribute('aria-pressed', String(view === 'cal'));
+    document.getElementById('scVTbl')!.setAttribute('aria-pressed', String(view === 'tbl'));
+    whoEl.hidden = view !== 'cal';
+    detail.hidden = true;
+    const d = cur;
+    const show = (row: any, c: any) => {
+      const i = cellInfo(c, d.types);
+      detail.hidden = false; detail.textContent = '';
+      detail.append(adm.el('b', row.name + ' · ' + new Date(c.day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })), adm.el('span', c.leave ? 'ลา: ' + c.leave : c.work ? i.title : 'วันหยุด'));
+    };
+    if (view === 'tbl') { drawBoard(host, d, show); return; }
+    drawCalendar(host, d, Number(whoEl.value), (row, c) => {
+      const i = cellInfo(c, d.types);
+      detail.hidden = false; detail.textContent = '';
+      detail.append(adm.el('b', row.name + ' · ' + new Date(c.day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })), adm.el('span', c.leave ? 'ลา: ' + c.leave : c.work ? i.title : 'วันหยุด'));
+    });
+  }
+  async function load() {
+    const r = await adm.call('/att/roster', { month: mEl.value });
+    const host = document.getElementById('scGrid')!;
+    if (!r.ok) { host.textContent = 'โหลดไม่สำเร็จ'; return; }
+    cur = r.d as RosterData;
+    const keep = whoEl.value;
+    whoEl.textContent = '';
+    for (const s of [...cur.staff].sort((a, b) => Number(b.me) - Number(a.me))) { const o = adm.el('option', s.name + (s.me ? ' (ฉัน)' : '')); o.value = String(s.id); whoEl.append(o); }
+    if (keep && cur.staff.some((s) => String(s.id) === keep)) whoEl.value = keep;
+    paint();
+  }
+  adm.ready(() => {
+    mEl.value = bkk().toISOString().slice(0, 7);
+    document.getElementById('scPrev')!.onclick = () => { mEl.value = shift(mEl.value, -1); load(); };
+    document.getElementById('scNext')!.onclick = () => { mEl.value = shift(mEl.value, 1); load(); };
+    document.getElementById('scToday')!.onclick = () => { mEl.value = bkk().toISOString().slice(0, 7); load(); };
+    whoEl.onchange = paint;
+    matchMedia('(max-width: 640px)').addEventListener('change', () => paint());
+    document.getElementById('scVCal')!.onclick = () => { view = 'cal'; paint(); };
+    document.getElementById('scVTbl')!.onclick = () => { view = 'tbl'; paint(); };
+    load();
+  });
+</script>

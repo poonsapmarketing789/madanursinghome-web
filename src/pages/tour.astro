@@ -1,0 +1,93 @@
+---
+import Base from '../layouts/Base.astro';
+import { Image } from 'astro:assets';
+import { u, gallery } from '../data/site';
+import { photo } from '../data/photos';
+const names = ['ห้องนั่งเล่นส่วนกลาง', 'ห้องรวม', 'ห้องรวมโปร่งสว่าง', 'ห้องนั่งเล่นและโซฟา', 'มุมพักผ่อน', 'บรรยากาศภายใน'];
+const scenes = gallery.slice(0, 6).map((g, i) => ({ file: g.file, alt: g.alt, name: names[i] }));
+---
+<Base title="ทัวร์เสมือนจริง" description="ชมบรรยากาศภายใน MADA Nursinghome ได้จากที่บ้าน ลากภาพเพื่อมองรอบห้องพักและห้องนั่งเล่น">
+  <section class="pagehead">
+    <div class="wrap">
+      <p class="crumb"><a href={u('/')}>หน้าแรก</a> › ทัวร์เสมือนจริง</p>
+      <span class="eyebrow">Virtual tour</span>
+      <h1>ทัวร์เสมือนจริง</h1>
+      <p class="lead">ชมบรรยากาศภายในศูนย์ได้จากที่บ้าน ลากภาพซ้าย–ขวาเพื่อมองรอบๆ ห้อง</p>
+
+      <div class="tour" id="tour">
+        <div class="tour-view" id="tourView" tabindex="0" aria-label="ภาพห้อง ลากหรือใช้ปุ่มลูกศรซ้ายขวาเพื่อมองรอบ">
+          {scenes.map((s, i) => (
+            <Image class={`tour-img${i === 0 ? ' on' : ''}`} data-i={i} src={photo(s.file)} alt={s.alt} widths={[900, 1500]} sizes="(min-width:900px) 1100px, 180vw" loading={i === 0 ? 'eager' : 'lazy'} draggable="false" />
+          ))}
+          <span class="tour-hint" aria-hidden="true">↔ ลากเพื่อมองรอบ</span>
+        </div>
+        <p class="tour-name" id="tourName">{scenes[0].name}</p>
+        <div class="tour-thumbs" role="tablist">
+          {scenes.map((s, i) => (
+            <button type="button" role="tab" aria-selected={i === 0} data-i={i} class={i === 0 ? 'on' : ''}>
+              <Image src={photo(s.file)} alt="" width={160} height={110} />
+              <span>{s.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div class="btn-row"><a class="btn gold" href={u('/visit/')}>นัดเยี่ยมชมสถานที่จริง</a></div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  const view = document.getElementById('tourView') as HTMLElement;
+  const imgs = [...view.querySelectorAll<HTMLImageElement>('.tour-img')];
+  const thumbs = [...document.querySelectorAll<HTMLButtonElement>('.tour-thumbs button')];
+  const nameEl = document.getElementById('tourName')!;
+  const names = thumbs.map((t) => t.querySelector('span')!.textContent || '');
+  let cur = 0;
+  let x = 0; // pan offset in px (0..max)
+  const maxPan = () => {
+    const el = imgs[cur];
+    return Math.max(0, el.getBoundingClientRect().width - view.clientWidth);
+  };
+  const apply = () => {
+    x = Math.min(Math.max(x, 0), maxPan());
+    imgs[cur].style.transform = `translateX(${-x}px)`;
+  };
+  const show = (i: number) => {
+    cur = i;
+    imgs.forEach((im, k) => im.classList.toggle('on', k === i));
+    thumbs.forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', String(k === i)); });
+    nameEl.textContent = names[i];
+    x = maxPan() / 2;
+    apply();
+  };
+  thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
+
+  let drag = false, startX = 0, startPan = 0, touched = false;
+  view.addEventListener('pointerdown', (e) => { drag = true; touched = true; startX = e.clientX; startPan = x; view.setPointerCapture(e.pointerId); view.classList.add('grab'); });
+  view.addEventListener('pointermove', (e) => { if (!drag) return; x = startPan - (e.clientX - startX); apply(); });
+  const end = () => { drag = false; view.classList.remove('grab'); };
+  view.addEventListener('pointerup', end);
+  view.addEventListener('pointercancel', end);
+  view.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { x -= 60; touched = true; apply(); }
+    if (e.key === 'ArrowRight') { x += 60; touched = true; apply(); }
+  });
+  window.addEventListener('resize', apply);
+
+  // gentle intro sweep until the visitor touches the view
+  const first = imgs[0];
+  const start = () => {
+    show(0);
+    let dir = 1;
+    const tick = () => {
+      if (touched) return;
+      x += dir * 0.35;
+      if (x >= maxPan()) dir = -1;
+      if (x <= 0) dir = 1;
+      apply();
+      requestAnimationFrame(tick);
+    };
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(tick);
+  };
+  if (first.complete) start(); else first.addEventListener('load', start, { once: true });
+</script>

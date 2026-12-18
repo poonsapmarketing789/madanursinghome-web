@@ -1,0 +1,93 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+import { u } from '../../data/site';
+---
+<AdminShell title="จัดการUser" need="staff">
+  <form id="fInvite" class="visit adm-card narrow" data-accept={u('/admin/accept/')}>
+    <h3>สร้างลิงก์เชิญ</h3>
+    <p class="hint">ส่งลิงก์ให้เจ้าหน้าที่ใหม่ เขาจะตั้งชื่อผู้ใช้และรหัสผ่านเอง ลิงก์ใช้ได้ครั้งเดียวและหมดอายุใน 48 ชั่วโมง</p>
+    <label>ชื่อที่แสดง<input name="name" required maxlength="80" placeholder="เช่น พยาบาลนิด" /></label>
+    <label>โพสิชั่น<select name="role_id" id="roleSel"></select></label>
+    <button class="btn gold" type="submit">สร้างลิงก์เชิญ</button>
+    <p class="status" id="invMsg" role="status"></p>
+  </form>
+  <div id="linkBox" class="codebox" hidden>
+    <p id="linkFor"></p>
+    <b id="linkUrl" style="word-break:break-all"></b>
+    <p><button type="button" class="btn gold" id="copyLink">คัดลอกลิงก์</button></p>
+  </div>
+  <div id="codeBox" class="codebox" hidden></div>
+  <h3>ลิงก์เชิญที่ยังไม่ถูกใช้</h3>
+  <div id="inviteList" class="adm-list"></div>
+  <h3>บัญชีผู้ใช้ทั้งหมด</h3>
+  <div id="staffList" class="adm-list"></div>
+</AdminShell>
+<script>
+  const adm = (window as any).adm;
+  const form = document.getElementById('fInvite') as HTMLFormElement;
+  const acceptBase = form.dataset.accept!;
+  let roles: any[] = [];
+  const linkOf = (token: string) => `${location.origin}${acceptBase}?t=${token}`;
+  async function drawInvites() {
+    const r = await adm.call('/invites');
+    const list = document.getElementById('inviteList')!; list.textContent = '';
+    if (!r.ok || !r.d.invites.length) { list.append(adm.el('p', 'ไม่มีลิงก์ที่รอใช้')); return; }
+    for (const x of r.d.invites) {
+      const c = adm.el('div', '', 'visit adm-card');
+      c.append(adm.el('b', x.name), ' ', adm.el('span', x.role, 'tag'), adm.el('p', `หมดอายุ ${adm.fmt(x.expires)} · สร้างโดย ${x.created_by}`, 'sub'));
+      const del = adm.el('button', 'ยกเลิกลิงก์', 'xdel'); del.type = 'button';
+      del.onclick = async () => { if (confirm('ยกเลิกลิงก์เชิญของ ' + x.name + ' ?')) { await adm.call('/invite/delete', { id: x.id }); drawInvites(); } };
+      c.append(del); list.append(c);
+    }
+  }
+  async function draw() {
+    const s = await adm.call('/staff');
+    const list = document.getElementById('staffList')!; list.textContent = '';
+    if (!s.d.staff.length) list.append(adm.el('p', 'ยังไม่มีบัญชี'));
+    for (const x of s.d.staff) {
+      const c = adm.el('div', '', 'visit adm-card');
+      c.append(adm.el('b', x.name), adm.el('span', ' @' + x.username));
+      const rs = adm.el('select');
+      for (const r of roles) { const o = adm.el('option', r.name); o.value = r.id; rs.append(o); }
+      rs.value = String(x.role_id);
+      rs.onchange = async () => { await adm.call('/staff/role', { id: x.id, role_id: Number(rs.value) }); };
+      const ed = adm.el('button', 'แก้ไข', 'xdel'); ed.type = 'button';
+      ed.onclick = () => adm.edit('แก้ไขข้อมูลเจ้าหน้าที่', [
+        { name: 'name', label: 'ชื่อที่แสดง', value: x.name, required: true },
+        { name: 'username', label: 'ชื่อผู้ใช้ (a-z 0-9 . _ - อย่างน้อย 3 ตัว)', value: x.username, max: 40, required: true },
+      ], async (v) => {
+        const r = await adm.call('/staff/update', { id: x.id, ...v });
+        if (!r.ok) return r.d.error === 'username_taken' ? 'ชื่อผู้ใช้นี้มีแล้ว' : 'ข้อมูลไม่ถูกต้อง';
+        draw(); return '';
+      });
+      const reset = adm.el('button', 'รีเซ็ตรหัส', 'xdel'); reset.type = 'button';
+      reset.onclick = async () => { const r = await adm.call('/staff/reset', { id: x.id }); if (r.ok) { adm.showCode(document.getElementById('codeBox'), `รหัสผ่านใหม่ของ ${x.username} (แสดงครั้งเดียว)`, r.d.code); scrollTo({ top: 0 }); } };
+      const del = adm.el('button', 'ลบ', 'xdel'); del.type = 'button';
+      del.onclick = async () => { if (confirm('ลบบัญชี ' + x.username + ' ?')) { const r = await adm.call('/staff/delete', { id: x.id }); if (!r.ok && r.d.error === 'self') alert('ลบบัญชีที่ใช้อยู่ไม่ได้'); draw(); } };
+      c.append(rs, ' ', ed, ' ', reset, ' ', del); list.append(c);
+    }
+  }
+  adm.ready(async () => {
+    const r = await adm.call('/roles'); roles = r.d.roles;
+    const sel = document.getElementById('roleSel')!;
+    for (const x of roles) { const o = adm.el('option', x.name); o.value = x.id; sel.append(o); }
+    draw(); drawInvites();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd: any = Object.fromEntries(new FormData(form));
+      const x = await adm.call('/invite/create', { name: fd.name, role_id: Number(fd.role_id) });
+      const m = document.getElementById('invMsg')!;
+      if (!x.ok) { m.textContent = x.d.error === 'forbidden' ? 'ไม่มีสิทธิ์' : 'ข้อมูลไม่ถูกต้อง'; return; }
+      m.textContent = '';
+      const url = linkOf(x.d.token);
+      (document.getElementById('linkFor') as HTMLElement).textContent = `ลิงก์เชิญของ ${fd.name} (แสดงครั้งเดียว หมดอายุใน 48 ชั่วโมง)`;
+      (document.getElementById('linkUrl') as HTMLElement).textContent = url;
+      (document.getElementById('linkBox') as HTMLElement).hidden = false;
+      form.reset(); drawInvites();
+    });
+    document.getElementById('copyLink')!.addEventListener('click', async (e) => {
+      const b = e.target as HTMLButtonElement;
+      try { await navigator.clipboard.writeText((document.getElementById('linkUrl') as HTMLElement).textContent || ''); b.textContent = 'คัดลอกแล้ว'; } catch { b.textContent = 'คัดลอกไม่ได้ กดค้างที่ลิงก์เพื่อคัดลอก'; }
+    });
+  });
+</script>

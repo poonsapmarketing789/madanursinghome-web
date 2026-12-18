@@ -1,0 +1,80 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="ภาพรวม" need="stats" eyebrow="Overview">
+  <div id="ovTop" class="ov-tiles"></div>
+  <div class="ov-grid">
+    <section class="ov-card"><h3>ผู้พักอาศัยแยกตามสาขา</h3><div id="ovBranch" class="ov-bars"></div></section>
+    <section class="ov-card"><h3>ผู้พักอาศัยแยกตามโปรแกรม</h3><div id="ovProg" class="ov-bars"></div></section>
+    <section class="ov-card"><h3>บันทึกการดูแล</h3><div id="ovUpTiles" class="ov-mini"></div><h4>7 วันที่ผ่านมา</h4><div id="ovDays" class="ov-cols"></div></section>
+    <section class="ov-card"><h3>บันทึกแยกตามประเภท <small>(30 วัน)</small></h3><div id="ovKind" class="ov-bars"></div></section>
+    <section class="ov-card ov-wide"><h3>พนักงานวันนี้ <small id="ovToday"></small></h3><div id="ovAtt" class="ov-mini"></div><div id="ovAttNote" class="ov-note"></div></section>
+  </div>
+  <p class="hint">ตัวเลขทั้งหมดคำนวณสดจากข้อมูลในระบบ รายละเอียดรายคนดูได้ที่เมนูด้านบน (ตามสิทธิ์ของคุณ)</p>
+</AdminShell>
+<style is:global>
+  .ov-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .ov-tile { background: linear-gradient(145deg, #5b21b6, #461a94); color: #fff; border-radius: 18px; padding: 14px 16px; border-bottom: 3px solid var(--gold-2); box-shadow: 0 8px 22px rgba(91,33,182,.18); }
+  .ov-tile small { display: block; opacity: .85; font-size: .82rem; }
+  .ov-tile b { font-size: 2rem; line-height: 1.15; }
+  .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .ov-card { background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 6px 20px rgba(91,33,182,.08); padding: 16px !important; margin: 0 !important; }
+  .ov-card h3 { margin: 0 0 10px; color: var(--deep); font-size: 1.05rem; }
+  .ov-card h3 small { font-weight: 400; color: var(--muted); }
+  .ov-card h4 { margin: 14px 0 6px; color: var(--muted); font-size: .85rem; font-weight: 600; }
+  .ov-wide { grid-column: 1 / -1; }
+  .ov-bars { display: grid; gap: 8px; }
+  .ov-bar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 8px; align-items: center; font-size: .9rem; }
+  .ov-bar i { display: block; height: 12px; border-radius: 999px; background: linear-gradient(90deg, var(--gold-2), #b8860b); min-width: 4px; }
+  .ov-bar span.t { background: var(--cream-2); border-radius: 999px; height: 12px; overflow: hidden; }
+  .ov-bar b { color: var(--deep); }
+  .ov-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .ov-m { background: var(--cream-2); border-radius: 14px; padding: 10px 12px; }
+  .ov-m small { display: block; color: var(--muted); font-size: .8rem; }
+  .ov-m b { font-size: 1.5rem; color: var(--deep); }
+  .ov-m.ok b { color: #1b6e3a; } .ov-m.bad b { color: #b3261e; } .ov-m.warn b { color: #8a5a00; }
+  .ov-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; }
+  .ov-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: .72rem; color: var(--muted); }
+  .ov-col i { display: block; width: 100%; max-width: 34px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, #7c3aed, #5b21b6); }
+  .ov-col b { color: var(--deep); font-size: .8rem; }
+  .ov-note { margin-top: 10px; font-size: .88rem; color: var(--muted); }
+  .ov-note b { color: #b3261e; }
+</style>
+<script>
+  const adm = (window as any).adm;
+  const $ = (id: string) => document.getElementById(id)!;
+  function bars(host: HTMLElement, rows: { k: string; n: number }[], label: (k: string) => string = (k) => k) {
+    host.textContent = '';
+    if (!rows.length) { host.append(adm.el('p', 'ยังไม่มีข้อมูล', 'sub')); return; }
+    const max = Math.max(...rows.map((r) => r.n), 1);
+    for (const r of rows) {
+      const row = adm.el('div', '', 'ov-bar'); const t = adm.el('span', '', 't'); const i = document.createElement('i'); i.style.width = Math.max(4, Math.round((r.n / max) * 100)) + '%'; t.append(i);
+      row.append(adm.el('span', label(r.k)), t, adm.el('b', String(r.n))); host.append(row);
+    }
+  }
+  const mini = (host: HTMLElement, items: [string, number | string, string?][]) => { host.textContent = ''; for (const [l, v, c] of items) { const m = adm.el('div', '', 'ov-m ' + (c || '')); m.append(adm.el('small', l), adm.el('b', String(v))); host.append(m); } };
+  adm.ready(async () => {
+    const r = await adm.call('/overview');
+    if (!r.ok) { $('ovTop').textContent = 'โหลดข้อมูลไม่สำเร็จ'; return; }
+    const d = r.d;
+    $('ovTop').textContent = '';
+    for (const [l, v] of [['ผู้พักอาศัย', d.residents], ['บัญชีญาติ', d.families], ['ผู้ใช้ระบบ', d.staff], ['โพสิชั่น', d.roles], ['บันทึกการดูแลทั้งหมด', d.updates.total]] as [string, number][]) { const t = adm.el('div', '', 'ov-tile'); t.append(adm.el('small', l), adm.el('b', String(v))); $('ovTop').append(t); }
+    bars($('ovBranch'), d.byBranch); bars($('ovProg'), d.byProgram);
+    mini($('ovUpTiles'), [['วันนี้', d.updates.today], ['7 วัน', d.updates.week], ['ทั้งหมด', d.updates.total]]);
+    const days: { d: string; n: number }[] = []; const now = new Date(Date.now() + 7 * 3600e3);
+    for (let i = 6; i >= 0; i--) { const x = new Date(now.getTime() - i * 86400e3).toISOString().slice(0, 10); days.push({ d: x, n: (d.updates.perDay.find((p: any) => p.d === x) || { n: 0 }).n }); }
+    const mx = Math.max(...days.map((x) => x.n), 1); const host = $('ovDays'); host.textContent = '';
+    const DN = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+    for (const x of days) { const c = adm.el('div', '', 'ov-col'); const i = document.createElement('i'); i.style.height = Math.max(3, Math.round((x.n / mx) * 80)) + 'px'; c.append(adm.el('b', String(x.n)), i, adm.el('span', DN[new Date(x.d + 'T00:00:00Z').getUTCDay()])); host.append(c); }
+    bars($('ovKind'), d.updates.byKind, (k) => adm.kinds[k] || k);
+    const a = d.att; const waiting = Math.max(0, d.staff - a.present - a.leave);
+    $('ovToday').textContent = new Date(d.today + 'T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' });
+    mini($('ovAtt'), [['พนักงานทั้งหมด', d.staff], ['เข้างานแล้ว', a.present, 'ok'], ['มาสาย', a.late, a.late ? 'bad' : ''], ['ออกงานแล้ว', a.out], ['ลา', a.leave, a.leave ? 'warn' : ''], ['ยังไม่เข้า', waiting, waiting ? 'warn' : '']]);
+    const notes: string[] = [];
+    $('ovAttNote').textContent = '';
+    if (!a.sites) notes.push('ยังไม่ได้ตั้งสถานที่ทำงาน พนักงานจะยังลงเวลาไม่ได้');
+    if (d.noFamily) notes.push(`ผู้พักอาศัย ${d.noFamily} คน ยังไม่มีบัญชีญาติ`);
+    if (a.rejected) notes.push(`ลงเวลาถูกปฏิเสธ ${a.rejected} ครั้งใน 7 วัน`);
+    $('ovAttNote').append(notes.length ? notes.join(' · ') : 'ไม่มีรายการที่ต้องติดตาม');
+  });
+</script>

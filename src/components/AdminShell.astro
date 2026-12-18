@@ -1,0 +1,264 @@
+---
+// Shared frame for all staff pages: sign-in gate, who-am-I bar, permission-aware tabs.
+import Base from '../layouts/Base.astro';
+import { u } from '../data/site';
+import { Image } from 'astro:assets';
+import logo from '../assets/logo.png';
+interface Props { title: string; need?: string; eyebrow?: string; }
+const { title, need = '', eyebrow = 'Staff only' } = Astro.props;
+const api = u('/api/admin');
+const tabs = [
+  { href: u('/admin/'), label: 'ภาพรวม', perm: 'stats' },
+  { href: u('/admin/resident/'), label: 'จัดการผู้ป่วย', perm: 'residents' },
+  { href: u('/admin/family/'), label: 'จัดการญาติ', perm: 'family' },
+  { href: u('/admin/updates/'), label: 'บันทึกการดูแล', perm: 'updates' },
+  { href: u('/admin/checkin/'), label: 'ลงเวลาทำงาน', perm: 'checkin' },
+  { href: u('/admin/schedule/'), label: 'ตารางงาน', perm: 'schedule' },
+  { href: u('/admin/payslip/'), label: 'สลิปเงินเดือน', perm: 'payslip' },
+  { href: u('/admin/roster/'), label: 'จัดตารางงาน', perm: 'roster' },
+  { href: u('/admin/attendance/'), label: 'ระบบพนักงาน', perm: 'attendance' },
+  { href: u('/admin/payroll/'), label: 'ระบบเงินเดือน', perm: 'payroll' },
+  { href: u('/admin/staff/'), label: 'จัดการUser', perm: 'staff' },
+  { href: u('/admin/roles/'), label: 'โพสิชั่นการเข้าถึง', perm: 'roles' },
+];
+---
+<Base title={`${title} (เจ้าหน้าที่)`} description="สำหรับเจ้าหน้าที่ศูนย์เท่านั้น" noindex staff>
+  <section class="adm-hero">
+    <div class="wrap adm-hero-in">
+      <a class="adm-brand" href={u('/admin/')}><Image src={logo} alt="" width={72} height={72} /></a>
+      <button type="button" class="adm-burger" id="aburger" aria-label="เปิดเมนูเจ้าหน้าที่" aria-expanded="false" aria-controls="atabs" hidden><span></span><span></span><span></span></button>
+      <div class="adm-title"><span class="eyebrow">{eyebrow}</span><h1>{title}</h1></div>
+      <div class="adm-who" id="awho" hidden>
+        <span id="whoami"></span>
+        <button type="button" class="adm-out" id="alogout">ออกจากระบบ</button>
+      </div>
+    </div>
+  </section>
+  <div class="adm-back" id="aback" hidden></div>
+  <section class="adm-main">
+    <div class="wrap" id="admin" data-api={api} data-need={need}>
+
+      <form id="alogin" class="visit narrow" autocomplete="off">
+        <label>ชื่อผู้ใช้ <small>(ผู้ดูแลหลักใช้ admin)</small>
+          <input name="username" maxlength="40" autocomplete="username" autocapitalize="none" value="admin" />
+        </label>
+        <label>รหัสผ่าน
+          <input name="password" type="password" required maxlength="200" autocomplete="current-password" />
+        </label>
+        <button class="btn gold" type="submit">เข้าสู่ระบบ</button>
+        <p class="status" role="status" aria-live="polite"></p>
+      </form>
+
+      <div id="apanel" hidden>
+        <div class="adm-layout">
+          <nav class="adm-tabs" id="atabs" aria-label="เมนูเจ้าหน้าที่">
+          {tabs.map((t) => <a href={t.href} data-perm={t.perm} aria-current={Astro.url.pathname === t.href ? 'page' : undefined}>{t.label}</a>)}
+        </nav>
+          <div class="adm-content">
+            <p class="hint" id="nopermit" hidden>บัญชีของคุณไม่มีสิทธิ์ใช้หน้านี้</p>
+            <div id="abody"><slot /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style is:global>
+  body.staff { background: var(--cream-2); }
+  .adm-hero { background: radial-gradient(600px 260px at 90% 0%, rgba(230, 185, 74, .22), transparent 60%), linear-gradient(160deg, var(--deep), var(--deep-2)); border-bottom: 3px solid var(--gold-2); padding: 26px 0 24px; }
+  .adm-hero-in { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 14px; max-width: 1180px; }
+  .adm-brand { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 600; font-size: .82rem; letter-spacing: .2em; min-width: 0; }
+  .adm-brand img { width: 36px; height: 36px; border-radius: 50%; background: #fff; padding: 2px; border: 1.5px solid var(--gold-2); object-fit: cover; flex: none; }
+  .adm-title { grid-column: 1 / -1; grid-row: 2; }
+  body.staff:has(.adm-hero) > header.top { display: none; }
+  .adm-hero .eyebrow { color: var(--gold-2); margin: 0 0 4px; display: block; font-size: .72rem; }
+  .adm-hero h1 { color: #fff; margin: 0; font-size: clamp(1.5rem, 3.4vw, 2.1rem); }
+  .adm-who { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, .92); font-size: .95rem; }
+  .adm-who[hidden] { display: none; }
+  .adm-out { white-space: nowrap; flex: none; font: inherit; font-size: .85rem; font-weight: 600; padding: 7px 16px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .6); background: transparent; color: #fff; cursor: pointer; }
+  .adm-out:hover { background: rgba(255, 255, 255, .14); }
+  .adm-main { padding: 26px 0 70px; }
+  .adm-main .wrap { max-width: 1180px; }
+  .adm-layout { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; }
+  .adm-hero { position: relative; }
+  .adm-burger { display: none; position: absolute; top: 18px; right: 16px; width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .12); cursor: pointer; padding: 0 11px; flex-direction: column; justify-content: center; gap: 5px; }
+  .adm-burger span { display: block; height: 2.5px; border-radius: 2px; background: #fff; transition: transform .2s, opacity .2s; }
+  .adm-burger.on span:nth-child(1) { transform: translateY(7.5px) rotate(45deg); }
+  .adm-burger.on span:nth-child(2) { opacity: 0; }
+  .adm-burger.on span:nth-child(3) { transform: translateY(-7.5px) rotate(-45deg); }
+  .adm-tabs { display: none; flex-direction: column; gap: 4px; padding: 10px; background: #fff; border: 1px solid var(--gold-soft); border-radius: 16px; box-shadow: 0 6px 20px rgba(59, 34, 87, .14); }
+  .adm-tabs.open { display: flex; }
+  .adm-back { position: fixed; inset: 0; z-index: 40; background: rgba(24, 8, 56, .62); backdrop-filter: blur(2px); }
+  .adm-back[hidden] { display: none; }
+  @media (max-width: 899px) {
+    .adm-burger { z-index: 60; }
+    .adm-tabs.open { position: fixed; z-index: 55; left: 14px; right: 14px; width: auto; box-sizing: border-box; max-width: calc(100vw - 28px); padding: 8px; background: #fff; border: 2px solid var(--gold-2); border-radius: 18px; box-shadow: 0 18px 50px rgba(20, 6, 50, .55); max-height: 70vh; overflow-y: auto; gap: 0; }
+    .adm-tabs.open a { padding: 15px 16px; border-radius: 12px; font-size: 1.08rem; font-weight: 600; color: var(--deep-2); border-bottom: 1px solid var(--cream); }
+    .adm-tabs.open a:last-child { border-bottom: 0; }
+    .adm-tabs.open a[aria-current='page'] { background: var(--deep); color: #fff; border-left-color: var(--gold-2); border-bottom-color: transparent; }
+  }
+  @media (max-width: 899px) { .adm-burger:not([hidden]) { display: flex; }  .adm-tabs a { padding: 13px 14px; border: 0; border-radius: 10px; background: transparent; font-weight: 500; font-size: 1.02rem; border-left: 4px solid transparent; } .adm-tabs a[aria-current='page'] { background: var(--plum-soft, #f3ebff); color: var(--deep); border-left-color: var(--gold-2); font-weight: 700; } }
+  .adm-tabs a[hidden] { display: none; }
+  @media (max-width: 899px) {
+    .adm-hero { padding: 8px 0; border-bottom-width: 2px; }
+    .adm-hero-in { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0 10px; padding-right: 22px; align-items: center; }
+    .adm-brand { grid-column: 1; grid-row: 1 / 3; }
+    .adm-brand img { width: 40px; height: 40px; }
+    .adm-title { grid-column: 2; grid-row: 1; margin: 0; min-width: 0; align-self: end; }
+    .adm-hero .eyebrow { display: none; }
+    .adm-hero h1 { font-size: 1.15rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .adm-who { display: contents; }
+    .adm-who[hidden] { display: none; }
+    .adm-who #whoami { grid-column: 2; grid-row: 2; font-size: .72rem; line-height: 1.3; color: rgba(255, 255, 255, .85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: start; }
+    .adm-out { grid-column: 3; grid-row: 1 / 3; align-self: center; font-size: .75rem; padding: 5px 11px; }
+    .adm-burger { position: static; grid-column: 4; grid-row: 1 / 3; width: 40px; height: 40px; padding: 0 9px; gap: 4.5px; }
+    .adm-burger.on span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .adm-burger.on span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+    .adm-main { padding-top: 14px; }
+  }
+  .adm-content { min-width: 0; }
+  @media (min-width: 900px) {
+    .adm-layout { grid-template-columns: 230px 1fr; gap: 28px; }
+    .adm-tabs { display: flex; flex-direction: column; gap: 4px; overflow: visible; padding: 10px; background: #fff; border: 1px solid var(--gold-soft); border-radius: 16px; box-shadow: 0 2px 12px rgba(59, 34, 87, .07); position: sticky; top: 84px; }
+    .adm-tabs a { border: 0; border-radius: 10px; padding: 11px 14px; background: transparent; font-weight: 500; font-size: .98rem; border-left: 4px solid transparent; }
+    .adm-tabs a:hover { background: var(--cream-2); }
+    .adm-tabs a[aria-current='page'] { background: var(--plum-soft, #f3ebff); color: var(--deep); border-left-color: var(--gold-2); font-weight: 700; }
+  }
+  .adm-content h3 { display: flex; align-items: center; gap: 10px; margin: 26px 0 10px; font-size: 1.15rem; color: var(--deep); }
+  .adm-content h3::before { content: ''; width: 6px; height: 1.1em; border-radius: 3px; background: var(--gold-2); }
+  .adm-content > #abody > h3:first-child, .adm-content > #abody > .hint:first-child + h3 { margin-top: 8px; }
+  .adm-content .narrow { margin-left: 0; max-width: 780px; }
+  .adm-content .visit.adm-card, .adm-content form.visit { border-radius: 14px; border: 1px solid var(--gold-soft); border-top: 4px solid var(--gold-2); box-shadow: 0 2px 12px rgba(59, 34, 87, .07); }
+  .adm-content .hint { color: var(--muted); font-size: .92rem; }
+  .adm-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .adm-list > p { grid-column: 1 / -1; }
+  .adm-list .adm-card h3 { display: block; margin: 0 0 2px; font-size: 1.1rem; }
+  .adm-list .adm-card h3::before { display: none; }
+  .adm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 6px; }
+  .adm-stat { background: #fff; border: 1px solid var(--gold-soft); border-radius: 14px; padding: 14px 18px; box-shadow: 0 2px 10px rgba(59, 34, 87, .06); }
+  .adm-stat small { display: block; color: var(--muted); font-size: .82rem; }
+  .adm-stat b { display: block; font-size: 1.9rem; line-height: 1.15; color: var(--deep); }
+  .feed .fitem, .adm-content .fitem { box-shadow: 0 2px 10px rgba(59, 34, 87, .06); }
+  .adm-list { display: grid; gap: 12px; margin: 12px 0; }
+  .adm-list h3 { margin: 0 0 4px; }
+  .adm-list .sub { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+  .perm-grid { display: grid; gap: 6px; margin: 8px 0 12px; }
+  .perm-grid label { display: flex; gap: 8px; align-items: center; font-size: .95rem; }
+  .perm-grid input { width: auto; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--cream-2); border: 1px solid var(--gold-soft); font-size: .8rem; }
+  @media print { .adm-tabs, .adm-who, header.top { display: none; } }
+  .adm-dlg { border: 2px solid var(--gold-2); border-radius: 18px; padding: 20px; width: min(92vw, 440px); box-shadow: 0 18px 50px rgba(20,6,50,.55); }
+  .adm-dlg::backdrop { background: rgba(24,8,56,.62); backdrop-filter: blur(2px); }
+  .adm-dlg h3 { margin: 0 0 8px; color: var(--deep); }
+  .adm-dlg-act { display: flex; gap: 10px; margin-top: 12px; }
+</style>
+
+<script>
+  const box = document.getElementById('admin') as HTMLElement;
+  const api = box.dataset.api!;
+  const need = box.dataset.need || '';
+  const login = document.getElementById('alogin') as HTMLFormElement;
+  const panel = document.getElementById('apanel') as HTMLElement;
+
+  const kinds: Record<string, string> = { daily: 'สรุปประจำวัน', health: 'สุขภาพ', activity: 'กิจกรรม', meal: 'อาหาร', appointment: 'นัดหมาย', notice: 'แจ้งให้ทราบ' };
+  const permLabels: Record<string, string> = {
+    stats: 'ภาพรวม: ดูสถิติภาพรวมทั้งหมด',
+    residents: 'จัดการผู้ป่วย: เพิ่ม/แก้ไข/ลบ',
+    family: 'จัดการญาติ: บัญชีญาติและรหัสเข้าใช้',
+    updates: 'บันทึกการดูแล: โพสต์/ลบ',
+    checkin: 'ลงเวลาทำงาน: เข้า/ออกงานของตนเอง',
+    schedule: 'ตารางงาน: ดูตารางงานของทุกคน',
+    roster: 'จัดตารางงาน: กำหนดกะและประเภทกะ',
+    payslip: 'สลิปเงินเดือน: ดูสลิปของตนเอง',
+    payroll: 'ระบบเงินเดือน: คำนวณ ปิดงวด และส่งออกเงินเดือนทุกคน',
+    attendance: 'ระบบพนักงาน: รายงานเวลาทำงาน การลา สถานที่ และกะ',
+    staff: 'จัดการUser: บัญชีผู้ใช้ระบบ',
+    roles: 'โพสิชั่นการเข้าถึง: สร้าง/แก้ไข',
+  };
+  const fmt = (t: number) => new Date(t * 1000).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
+
+  const adm: any = { api, kinds, permLabels, fmt, me: null };
+  adm.call = async (path: string, body?: unknown) => {
+    const res = await fetch(api + path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== '/login') show(false);
+    return { ok: res.ok && d.ok, d, status: res.status };
+  };
+  adm.can = (p: string) => !p || (adm.me && adm.me.perms.includes(p));
+  adm.el = (tag: string, text?: string, cls?: string) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  adm.showCode = (box: HTMLElement, title: string, code: string, extra?: string) => {
+    box.hidden = false; box.textContent = '';
+    box.append(adm.el('p', title));
+    if (extra) box.append(adm.el('p', extra));
+    box.append(adm.el('b', code));
+  };
+  // Modal edit form: fields [{name,label,value,type?,options?[{v,t}],required?}] -> onSave(values) returns error text or ''.
+  adm.edit = (title: string, fields: any[], onSave: (v: any) => Promise<string>) => {
+    const dlg = document.createElement('dialog'); dlg.className = 'adm-dlg';
+    const f = document.createElement('form'); f.method = 'dialog';
+    f.append(adm.el('h3', title));
+    for (const d of fields) {
+      const l = adm.el('label', d.label);
+      let i: HTMLInputElement | HTMLSelectElement;
+      if (d.options) { i = document.createElement('select'); for (const o of d.options) { const op = adm.el('option', o.t); op.value = o.v; i.append(op); } }
+      else { i = document.createElement('input'); i.type = d.type || 'text'; i.maxLength = d.max || 80; if (d.step) (i as HTMLInputElement).step = d.step; }
+      i.name = d.name; i.value = d.value ?? ''; if (d.required) i.required = true;
+      l.append(i); f.append(l);
+    }
+    const msg = adm.el('p', '', 'status'); msg.setAttribute('role', 'status');
+    const row = adm.el('div', '', 'adm-dlg-act');
+    const ok = adm.el('button', 'บันทึก', 'btn gold'); ok.type = 'submit';
+    const no = adm.el('button', 'ยกเลิก', 'btn'); no.type = 'button'; no.onclick = () => dlg.close();
+    row.append(ok, no); f.append(msg, row); dlg.append(f); document.body.append(dlg);
+    f.onsubmit = async (e) => {
+      e.preventDefault(); ok.disabled = true;
+      const v: any = Object.fromEntries(new FormData(f));
+      const err = await onSave(v); ok.disabled = false;
+      if (err) msg.textContent = err; else dlg.close();
+    };
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.showModal();
+  };
+  adm.ready = (fn: () => void) => { if (adm.me) fn(); else document.addEventListener('adm:ready', fn, { once: true }); };
+  (window as any).adm = adm;
+
+  function show(on: boolean) { login.hidden = on; panel.hidden = !on; (document.getElementById('awho') as HTMLElement).hidden = !on; (document.getElementById('aburger') as HTMLElement).hidden = !on; }
+
+  async function enter() {
+    const r = await adm.call('/me');
+    if (!r.ok) return false;
+    adm.me = r.d.me;
+    (document.getElementById('whoami') as HTMLElement).textContent = `${adm.me.name} · ${adm.me.role}`;
+    document.querySelectorAll<HTMLElement>('.adm-tabs a').forEach((a) => { a.hidden = !adm.can(a.dataset.perm || ''); });
+    const allowed = adm.can(need);
+    (document.getElementById('abody') as HTMLElement).hidden = !allowed;
+    (document.getElementById('nopermit') as HTMLElement).hidden = allowed;
+    if (!allowed) {
+      const next = [...document.querySelectorAll<HTMLAnchorElement>('.adm-tabs a')].find((a) => !a.hidden);
+      if (next) { location.replace(next.href); return; }
+    }
+    show(true);
+    if (allowed) document.dispatchEvent(new Event('adm:ready'));
+    return true;
+  }
+
+  login.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const st = login.querySelector('.status') as HTMLElement;
+    const fd = new FormData(login);
+    const r = await adm.call('/login', { username: fd.get('username'), password: fd.get('password') });
+    if (r.ok) { (login.elements.namedItem('password') as HTMLInputElement).value = ''; st.textContent = ''; await enter(); return; }
+    st.className = 'status err';
+    st.textContent = r.d.error === 'not_configured' ? 'ยังไม่ได้ตั้งรหัสผ่านผู้ดูแลหลักในระบบ' : r.d.error === 'rate' || r.d.error === 'locked' ? 'ลองบ่อยเกินไป กรุณารอสักครู่' : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+  });
+  const burger = document.getElementById('aburger') as HTMLButtonElement; const tabsEl = document.getElementById('atabs') as HTMLElement;
+  const back = document.getElementById('aback') as HTMLElement;
+  const setMenu = (on: boolean) => { tabsEl.style.top = on ? Math.round(burger.getBoundingClientRect().bottom + 8) + 'px' : ''; tabsEl.classList.toggle('open', on); burger.classList.toggle('on', on); burger.setAttribute('aria-expanded', String(on)); back.hidden = !on; };
+  burger.addEventListener('click', () => setMenu(!tabsEl.classList.contains('open')));
+  back.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  matchMedia('(min-width: 900px)').addEventListener('change', (m) => { if (m.matches) setMenu(false); });
+  document.getElementById('alogout')!.addEventListener('click', async () => { await adm.call('/logout', {}); location.reload(); });
+  enter();
+</script>
