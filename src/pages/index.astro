@@ -6,6 +6,7 @@ import { Image } from 'astro:assets';
 import Slider from '../components/Slider.astro';
 import { site, strengths, rooms, programs, ambience } from '../data/site';
 import { photo } from '../data/photos';
+import { brand } from '../data/brand';
 const picon: Record<string, 'people' | 'bed' | 'accessibility' | 'puzzle' | 'medkit'> = { 'elderly-care': 'people', 'bedridden-care': 'bed', 'stroke-paralysis-care': 'accessibility', 'alzheimers-care': 'puzzle', 'post-surgery-care': 'medkit' };
 const price = site.priceFrom.toLocaleString('th-TH');
 ---
@@ -18,7 +19,7 @@ const price = site.priceFrom.toLocaleString('th-TH');
     <div class="wrap">
       <span class="eyebrow">Welcome to</span>
       <h1>MADA Nursinghome</h1>
-      <p class="sub">บ้านพักที่อบอุ่น สำหรับผู้ที่เรารัก</p>
+      <p class="sub">{brand.keyMessage}</p>
       <span class="orn" aria-hidden="true"></span>
       <p>{site.tagline} เปิดให้บริการดูแลผู้ป่วยใน โดยทีมแพทย์และพยาบาลผู้เชี่ยวชาญ</p>
       <div class="btn-row">
@@ -36,6 +37,31 @@ const price = site.priceFrom.toLocaleString('th-TH');
       </div>
     </div>
   </div>
+
+  <section id="story" class="alt">
+    <div class="wrap">
+      <div class="head center">
+        <span class="eyebrow">เรื่องราวของเรา</span>
+        <h2>{brand.story.title}</h2>
+      </div>
+      <div class="story">
+        <p>{brand.story.text}</p>
+        <p>{brand.story.belief}</p>
+      </div>
+      <div class="agroups values">
+        {brand.values.map((v) => (
+          <article class="agroup">
+            <h3><span class="aicon"><Icon name={v.icon as 'medkit' | 'home' | 'sparkle'} /></span>{v.th}</h3>
+            <p>{v.text}</p>
+          </article>
+        ))}
+      </div>
+      <div class="story vision">
+        <span class="eyebrow">วิสัยทัศน์และพันธกิจ</span>
+        <p>{brand.vision}</p>
+      </div>
+    </div>
+  </section>
 
   <section id="about">
     <div class="wrap">
@@ -143,6 +169,10 @@ const price = site.priceFrom.toLocaleString('th-TH');
   </section>
 </Base>
 <style is:global>
+  .story { max-width: 820px; margin: 0 auto 36px; text-align: center; }
+  .agroups.values { margin-bottom: 36px; }
+  .values .agroup p { margin: 0; padding: 18px 24px; color: var(--muted); }
+  .story.vision { margin-bottom: 0; }
   .pgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
   .pgrid > .card { flex: 0 0 calc((100% - 48px) / 3); max-width: calc((100% - 48px) / 3); }
   @media (max-width: 900px) { .pgrid > .card { flex-basis: calc((100% - 24px) / 2); max-width: calc((100% - 24px) / 2); } }

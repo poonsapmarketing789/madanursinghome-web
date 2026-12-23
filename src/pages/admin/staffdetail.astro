@@ -51,10 +51,23 @@ import AdminShell from '../../components/AdminShell.astro';
   function radiusCell(p: any, site: any) {
     const td = adm.el('td');
     if (!p) { td.textContent = '-'; return td; }
+    if (p.manual) { td.append(adm.el('b', 'แอดมินลงให้', 'sd-warn')); return td; }
     if (!site) { td.textContent = p.distance + ' ม.'; return td; }
     const inside = p.distance <= site.radius;
     td.append(adm.el('b', inside ? '✓ ในรัศมี' : '✗ นอกรัศมี', inside ? 'sd-in' : 'sd-out'), adm.el('div', `${p.distance} ม. / ${site.radius} ม.`, 'sub'));
     return td;
+  }
+
+  const EDIT_ERR: Record<string, string> = { future: 'เวลาออกต้องไม่เกินเวลาปัจจุบัน', order: 'เวลาออกต้องอยู่หลังเวลาเข้า และก่อนการเข้างานรอบถัดไป', forbidden: 'ไม่มีสิทธิ์แก้เวลา' };
+  function editOut(name: string, day: string, pn: any, open: boolean) {
+    adm.edit(`${open ? 'ลงเวลาออก' : 'แก้เวลาออก'} · ${name} · ${dfull(day)}`, [
+      { name: 'time', label: 'เวลาออกงาน', type: 'time', value: open ? '' : new Date(pn.at * 1000 + 7 * 3600e3).toISOString().slice(11, 16), required: true },
+      { name: 'reason', label: 'เหตุผล', max: 200, required: true },
+    ], async (v: any) => {
+      const r = await adm.call('/att/edit', { ...v, [open ? 'in_id' : 'out_id']: pn.id });
+      if (!r.ok) return EDIT_ERR[r.d.error] || 'บันทึกไม่สำเร็จ';
+      load(); return '';
+    });
   }
 
   async function load() {
@@ -93,18 +106,36 @@ import AdminShell from '../../components/AdminShell.astro';
       tr.append(adm.el('td', dfull(x.day)));
       tr.append(adm.el('td', lab2 + (x.status === 'late' ? ` ${x.in.late} น.` : x.leave ? ` (${x.leave.type})` : ''), cls));
       tr.append(adm.el('td', x.in ? hhmm(x.in.at) : '-'), radiusCell(x.in, site));
-      tr.append(adm.el('td', x.out ? hhmm(x.out.at) + (x.out.early ? ' (ก่อนเวลา)' : '') : '-'), radiusCell(x.out, site));
+      tr.append(adm.el('td', x.out ? hhmm(x.out.at) + (x.out.early ? ' (ก่อนเวลา)' : '') + (x.out.manual ? ' ✎' : '') : '-'), radiusCell(x.out, site));
       const ac = adm.el('td');
       if (x.in) { const b = adm.el('button', 'รูปเข้า', 'xdel'); b.type = 'button'; b.onclick = () => pic(x.in.id, `${s.name} · เข้างาน ${hhmm(x.in.at)}`); ac.append(b, ' ', mapLink(x.in.lat, x.in.lng, 'แผนที่')); }
-      if (x.out) { const b = adm.el('button', 'รูปออก', 'xdel'); b.type = 'button'; b.onclick = () => pic(x.out.id, `${s.name} · ออกงาน ${hhmm(x.out.at)}`); ac.append(' ', b); }
+      if (x.out && !x.out.manual) { const b = adm.el('button', 'รูปออก', 'xdel'); b.type = 'button'; b.onclick = () => pic(x.out.id, `${s.name} · ออกงาน ${hhmm(x.out.at)}`); ac.append(' ', b); }
+      if (adm.can('attedit')) {
+        const ps = x.punches || [];
+        ps.forEach((pn: any, i: number) => {
+          const open = pn.kind === 'in' && ps[i + 1]?.kind !== 'out';
+          if (!open && pn.kind !== 'out') return;
+          const b = adm.el('button', open ? 'ลงเวลาออกให้' : `แก้เวลาออก ${hhmm(pn.at)}`, 'xdel'); b.type = 'button';
+          b.onclick = () => editOut(s.name, x.day, pn, open);
+          ac.append(' ', b);
+        });
+      }
       tr.append(ac); tb.append(tr);
       if (x.rounds > 1 || (x.punches || []).length > 2) {
         const sr = adm.el('tr'); const sc = adm.el('td'); sc.colSpan = 7; sc.append(adm.el('small', `${x.rounds} รอบ: `));
-        for (const pn of x.punches) { const b = adm.el('button', (pn.kind === 'in' ? 'เข้า ' : 'ออก ') + hhmm(pn.at), 'xdel'); b.type = 'button'; b.onclick = () => pic(pn.id, `${s.name} · ${pn.kind === 'in' ? 'เข้างาน' : 'ออกงาน'} ${hhmm(pn.at)}`); sc.append(b, ' '); }
+        for (const pn of x.punches.filter((q: any) => !q.manual)) { const b = adm.el('button', (pn.kind === 'in' ? 'เข้า ' : 'ออก ') + hhmm(pn.at), 'xdel'); b.type = 'button'; b.onclick = () => pic(pn.id, `${s.name} · ${pn.kind === 'in' ? 'เข้างาน' : 'ออกงาน'} ${hhmm(pn.at)}`); sc.append(b, ' '); }
         sr.append(sc); tb.append(sr);
       }
     }
     card.append(tb); root.append(card);
+
+    if ((r.d.edits || []).length) {
+      root.append(adm.el('h3', 'ประวัติการแก้เวลาโดยผู้ดูแล'));
+      const ec = adm.el('div', '', 'visit adm-card sd-wrap'); const t3 = adm.el('table', '', 'sd-tbl');
+      const h4 = adm.el('tr'); for (const h of ['วันที่ทำงาน', 'เวลาเดิม', 'เวลาใหม่', 'เหตุผล', 'ผู้แก้', 'แก้เมื่อ']) h4.append(adm.el('th', h)); t3.append(h4);
+      for (const e of r.d.edits) { const tr = adm.el('tr'); tr.append(adm.el('td', dfull(e.day)), adm.el('td', e.old_at ? hhmm(e.old_at) : 'ไม่มี'), adm.el('td', hhmm(e.new_at)), adm.el('td', e.reason), adm.el('td', e.edited_by), adm.el('td', dtime(e.edited_at))); t3.append(tr); }
+      ec.append(t3); root.append(ec);
+    }
 
     root.append(adm.el('h3', 'ความพยายามลงเวลาที่ถูกปฏิเสธ'));
     const ac = adm.el('div', '', 'visit adm-card sd-wrap');

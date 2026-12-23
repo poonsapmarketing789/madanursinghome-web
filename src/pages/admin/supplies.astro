@@ -1,0 +1,95 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="ของใช้ผู้ป่วย" need="supplies" eyebrow="Supplies">
+  <div id="spBody"><p class="sub">กำลังโหลด…</p></div>
+</AdminShell>
+<style is:global>
+  @media print { #spBody > :not(.sp-print), .adm-hero, .callbar { display: none !important; } .sp-print button { display: none; } .adm-tbl { min-width: 0; } }
+</style>
+<script>
+  import { table, button, group, select, input, send, remove, baht, csv } from '../../data/adminui';
+  const adm = (window as any).adm;
+  const root = document.getElementById('spBody')!;
+  let month = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
+  let rid = 0;
+  let d: any;
+  const dmy = (day: string) => new Date(day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+
+  async function load() {
+    const r = await adm.call('/supplies/data', { month });
+    if (!r.ok) { root.textContent = 'โหลดไม่สำเร็จ'; return; }
+    d = r.d;
+    if (!d.residents.some((x: any) => x.id === rid)) rid = 0;
+    draw();
+  }
+
+  const useForm = (res: any) => {
+    const items = d.items.filter((i: any) => i.branch === res.branch);
+    if (!items.length) { alert('สาขานี้ยังไม่มีสินค้าในสต็อก เพิ่มได้ที่เมนูสต็อกสินค้า'); return; }
+    adm.edit(`เบิกของให้ ${res.name}`, [
+      { name: 'item_id', label: 'สินค้า', value: items[0].id, options: items.map((i: any) => ({ v: i.id, t: `${i.name} · เหลือ ${i.qty} ${i.unit} · ${baht(i.price)} บ.` })) },
+      { name: 'qty', label: 'จำนวน', type: 'number', step: '0.01', required: true },
+      { name: 'note', label: 'หมายเหตุ', max: 200 },
+    ], (v: any) => send('/supplies/use', { ...v, resident_id: res.id }, load));
+  };
+
+  const personalForm = (res: any, p?: any) =>
+    adm.edit(p ? `แก้ไข / ปรับจำนวน · ${p.name}` : `ของส่วนตัวของ ${res.name}`, [
+      { name: 'name', label: 'ชื่อของใช้', value: p?.name, required: true },
+      { name: 'unit', label: 'หน่วยนับ', value: p?.unit || 'ชิ้น', max: 20 },
+      { name: 'qty', label: 'คงเหลือ', type: 'number', step: '0.01', value: p?.qty ?? '', required: true },
+      { name: 'min_qty', label: 'เตือนเมื่อเหลือ (0 = ไม่เตือน)', type: 'number', step: '0.01', value: p?.min_qty ?? 0 },
+      { name: 'note', label: 'หมายเหตุ', value: p?.note, max: 200 },
+    ], (v: any) => send('/supplies/personal', { ...v, id: p?.id, resident_id: res.id }, load));
+
+  function draw() {
+    root.textContent = '';
+    const bar = adm.el('div', '', 'adm-row');
+    bar.append(
+      input('เดือน', 'month', month, (v) => { if (v) { month = v; load(); } }),
+      select('ผู้ป่วย', [['0', 'ทุกคน (สรุปรายเดือน)'], ...d.residents.map((x: any) => [String(x.id), `${x.name}${x.room ? ' · ห้อง ' + x.room : ''}`] as [string, string])], String(rid), (v) => { rid = Number(v); draw(); }),
+    );
+    root.append(bar);
+    if (rid) drawOne(d.residents.find((x: any) => x.id === rid)); else drawSummary();
+  }
+
+  function drawSummary() {
+    const sums = d.residents.map((x: any) => {
+      const rows = d.used.filter((u: any) => u.resident_id === x.id);
+      return { ...x, n: rows.length, total: rows.reduce((s: number, u: any) => s + u.qty * u.price, 0), low: d.personal.filter((p: any) => p.resident_id === x.id && p.min_qty > 0 && p.qty <= p.min_qty).length };
+    });
+    const total = sums.reduce((s: number, x: any) => s + x.total, 0);
+    const box = adm.el('div', '', 'sp-print');
+    box.append(adm.el('h3', `สรุปค่าของใช้ ${month} · รวม ${baht(total)} บาท`));
+    box.append(table(['ผู้ป่วย', 'สาขา', 'รายการเบิก', 'ยอดเรียกเก็บ (บาท)', 'ของส่วนตัวใกล้หมด', ''],
+      sums.map((x: any) => [x.name, x.branch, String(x.n), baht(x.total), x.low ? `${x.low} รายการ` : '-', button('ดูรายการ', () => { rid = x.id; draw(); })])));
+    box.append(group(
+      button('พิมพ์ / บันทึก PDF', () => print(), 'btn'),
+      button('โหลด CSV', () => csv(`supplies-${month}.csv`, [['ผู้ป่วย', 'สาขา', 'วันที่', 'รายการ', 'จำนวน', 'หน่วย', 'ราคาต่อหน่วย', 'รวม'],
+        ...d.used.map((u: any) => { const x = d.residents.find((r: any) => r.id === u.resident_id) || {}; return [x.name || '', x.branch || '', u.day, u.name, u.qty, u.unit, u.price, Math.round(u.qty * u.price * 100) / 100]; })]), 'btn'),
+    ));
+    root.append(box);
+  }
+
+  function drawOne(res: any) {
+    const used = d.used.filter((u: any) => u.resident_id === res.id);
+    const total = used.reduce((s: number, u: any) => s + u.qty * u.price, 0);
+    const box = adm.el('div', '', 'sp-print');
+    box.append(adm.el('h3', `เบิกจากศูนย์ · ${res.name} · ${month} · รวม ${baht(total)} บาท`));
+    box.append(table(['วันที่', 'รายการ', 'จำนวน', 'ราคา/หน่วย', 'รวม', 'ผู้เบิก', ''],
+      used.map((u: any) => [dmy(u.day), u.name + (u.note ? ` (${u.note})` : ''), `${u.qty} ${u.unit}`, baht(u.price), baht(u.qty * u.price), u.by_name,
+        button('ยกเลิก', () => remove(`ยกเลิกการเบิก ${u.name} ${u.qty} ${u.unit}? ของจะกลับเข้าสต็อก`, '/supplies/use/delete', { id: u.id }, load))])));
+    box.append(group(button('+ เบิกของ', () => useForm(res), 'btn gold'), button('พิมพ์ / บันทึก PDF', () => print(), 'btn')));
+    root.append(box);
+
+    root.append(adm.el('h3', 'ของส่วนตัวที่ญาตินำมา (ไม่คิดเงิน)'));
+    const mine = d.personal.filter((p: any) => p.resident_id === res.id);
+    root.append(table(['ของใช้', 'คงเหลือ', 'เตือนเมื่อเหลือ', 'หมายเหตุ', ''],
+      mine.map((p: any) => [p.name, `${p.qty} ${p.unit}`, String(p.min_qty), p.note,
+        group(button('แก้ไข/ปรับจำนวน', () => personalForm(res, p)), button('ลบ', () => remove(`ลบ "${p.name}"?`, '/supplies/personal/delete', { id: p.id }, load)))]),
+      (i) => (mine[i] && mine[i].min_qty > 0 && mine[i].qty <= mine[i].min_qty ? 'low' : '')));
+    root.append(button('+ เพิ่มของส่วนตัว', () => personalForm(res), 'btn'));
+  }
+  adm.ready(load);
+</script>

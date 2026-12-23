@@ -4,12 +4,15 @@ import { webPushResidentFamilies, pushConfigured } from './webpush';
 import { notifyResidentFamilies, profileName, pushText } from './line';
 import { handleAttendance } from './attendance';
 import { handlePayroll } from './payroll';
+import { handleStock, stockAlerts } from './stock';
+import { handleCrm } from './crm';
+import { handleSchool, handleStudent } from './school';
 import { Env, json, clean, sameOrigin, rateOk, randomHex, sha256, pbkdf2, timingSafeEqual, getCookie, setCookie } from './util';
 
 const FAMILY_COOKIE = 'mada_f';
 const ADMIN_COOKIE = 'mada_a';
 const KINDS = ['daily', 'health', 'activity', 'meal', 'appointment', 'notice'];
-export const PERMS = ['residents', 'family', 'updates', 'staff', 'roles', 'attendance', 'stats', 'checkin', 'schedule', 'roster', 'payslip', 'payroll'];
+export const PERMS = ['residents', 'family', 'updates', 'staff', 'roles', 'attendance', 'stats', 'checkin', 'schedule', 'roster', 'payslip', 'payroll', 'attedit', 'stock', 'supplies', 'crm', 'students', 'stuedit', 'stuclass', 'stufee', 'stugrade', 'stuadmin'];
 const BRANCHES = ['สาขาพาน เชียงราย', 'สาขาสันทราย เชียงใหม่'];
 
 const normPhone = (p: string) => p.replace(/^\+66/, '0').replace(/\D/g, '');
@@ -55,6 +58,9 @@ export async function handlePortal(req: Request, env: Env, base: string, route: 
 
   let body: any = {};
   if (isPost) body = await req.json().catch(() => ({}));
+
+  // ---------- students (Uppathum school) ----------
+  if (route.startsWith('student/')) return handleStudent(req, env, cookiePath, route, body);
 
   // ---------- family ----------
   if (route === 'portal/login' && isPost) {
@@ -227,6 +233,19 @@ export async function handlePortal(req: Request, env: Env, base: string, route: 
       if (r) return r;
     }
 
+    if (route.startsWith('admin/stock/') || route.startsWith('admin/supplies/') || route.startsWith('admin/crm/')) {
+      if (!isPost) return json({ ok: false, error: 'method' }, 405);
+      const handle = route.startsWith('admin/crm/') ? handleCrm : handleStock;
+      const r = await handle(env, route, { can, body, me });
+      if (r) return r;
+    }
+
+    if (route.startsWith('admin/school/')) {
+      if (!isPost) return json({ ok: false, error: 'method' }, 405);
+      const r = await handleSchool(env, route, { can, body, me });
+      if (r) return r;
+    }
+
     if (route === 'admin/overview') {
       if (!can('stats')) return deny();
       const db = env.DB;
@@ -253,7 +272,9 @@ export async function handlePortal(req: Request, env: Env, base: string, route: 
       const rejected = await one("SELECT COUNT(*) n FROM att_attempts WHERE at >= ?", now - 7 * 86400);
       const sites = await one('SELECT COUNT(*) n FROM att_sites');
       const noSite = await one('SELECT COUNT(*) n FROM staff_users WHERE site_id IS NULL');
-      return json({ ok: true, today, residents, families, noFamily, staff, roles, byBranch, byProgram, updates: { total: upTotal, week: up7, today: upToday, byKind, perDay }, att: { present, late, out, leave, rejected, sites, noSite } });
+      const alerts = await stockAlerts(env);
+      const followups = await one("SELECT COUNT(*) n FROM leads WHERE next_follow != '' AND next_follow <= ? AND status NOT IN ('admitted','lost')", today);
+      return json({ ok: true, alerts: { low: alerts.low.length, personal: alerts.personal.length, followups }, today, residents, families, noFamily, staff, roles, byBranch, byProgram, updates: { total: upTotal, week: up7, today: upToday, byKind, perDay }, att: { present, late, out, leave, rejected, sites, noSite } });
     }
 
     if (route === 'admin/data') {
@@ -296,6 +317,8 @@ export async function handlePortal(req: Request, env: Env, base: string, route: 
       await env.DB.prepare('DELETE FROM push_subs WHERE family_id IN (SELECT id FROM family_users WHERE resident_id = ?)').bind(Number(body.id)).run();
       await env.DB.prepare('DELETE FROM family_users WHERE resident_id = ?').bind(Number(body.id)).run();
       await env.DB.prepare('DELETE FROM updates WHERE resident_id = ?').bind(Number(body.id)).run();
+      await env.DB.prepare('DELETE FROM patient_supplies WHERE resident_id = ?').bind(Number(body.id)).run();
+      await env.DB.prepare('DELETE FROM personal_items WHERE resident_id = ?').bind(Number(body.id)).run();
       await env.DB.prepare('DELETE FROM residents WHERE id = ?').bind(Number(body.id)).run();
       return json({ ok: true });
     }

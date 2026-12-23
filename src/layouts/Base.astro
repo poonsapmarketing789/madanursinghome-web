@@ -56,7 +56,7 @@ const jsonLd = {
       name: 'MADA Nursinghome สาขาสันทราย เชียงใหม่',
       telephone: site.phones.map((p) => p.tel),
       hasMap: site.maps[1].url,
-      address: { '@type': 'PostalAddress', streetAddress: '210/38 หมู่ 2 ซอยหมู่บ้านดลพร เทศบาลเมืองแม่โจ้', addressLocality: 'อ.สันทราย', addressRegion: 'เชียงใหม่', postalCode: '50210', addressCountry: 'TH' },
+      address: { '@type': 'PostalAddress', streetAddress: '509 หมู่ 11 ต.หนองหาร', addressLocality: 'อ.สันทราย', addressRegion: 'เชียงใหม่', addressCountry: 'TH' },
     },
   ],
   priceRange: `เริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน`,
@@ -142,7 +142,7 @@ const jsonLd = {
         <div class="mf-sec">
           <p class="mf-title"><span>ช่องทางติดต่อ</span></p>
           <ul class="mf-list">
-            <li><a href={`tel:${site.phones[0].tel}`}><span class="mf-ic"><Icon name="phone" /></span><span class="mf-tx"><small>โทรศัพท์</small><b>{site.phones[0].display}</b></span></a></li>
+            {site.phones.map((p) => (<li><a href={`tel:${p.tel}`}><span class="mf-ic"><Icon name="phone" /></span><span class="mf-tx"><small>โทรศัพท์</small><b>{p.display}</b></span></a></li>))}
             <li><a href={site.lineUrl}><span class="mf-ic"><Icon name="line" /></span><span class="mf-tx"><small>LINE</small><b>{site.lineId}</b></span></a></li>
             <li><a href={site.facebookUrl}><span class="mf-ic"><Icon name="facebook" /></span><span class="mf-tx"><small>Facebook</small><b>{site.facebookName}</b></span></a></li>
           </ul>

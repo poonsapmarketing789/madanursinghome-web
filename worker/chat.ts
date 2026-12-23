@@ -1,6 +1,6 @@
 // AI assistant: answers visitors' questions from the site's own facts (Workers AI). Never gives medical advice.
 import { Env, json, clean, sameOrigin, rateOk } from './util';
-import { site, programs, services } from '../src/data/site';
+import { site, programs, services, sansaiPrices } from '../src/data/site';
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
@@ -13,7 +13,9 @@ const facts = () =>
     `Facebook: ${site.facebookName}`,
     `สาขาพาน เชียงราย (สาขาหลัก): ${site.address}`,
     `สาขาสันทราย เชียงใหม่: ${site.addressSansai}`,
-    `ราคาเริ่มต้น ${site.priceFrom.toLocaleString('th-TH')} บาท/เดือน (ราคาจริงขึ้นกับสาขา ประเภทห้อง และอาการของผู้ป่วย ต้องให้ทีมงานประเมิน)`,
+    `ค่าบริการสาขาสันทราย รายเดือน: ${sansaiPrices.monthly.map((m) => `${m.room} ${m.price.toLocaleString('th-TH')} บาท (ปกติ ${m.was.toLocaleString('th-TH')})`).join(', ')}`,
+    `ค่าบริการสาขาสันทราย ระยะสั้น: ${sansaiPrices.short.map((s) => `${s.name} ${s.price} ${s.note} รวม ${s.includes.join(', ')}`).join(' | ')}`,
+    `ค่าบริการสาขาพาน เชียงราย ต้องให้ทีมงานแจ้ง และราคาจริงขึ้นกับอาการของผู้ป่วย`,
     `ราคานี้รวม: ${site.priceIncludes}`,
     `ประเภทห้อง: ห้อง VIP และห้องรวม`,
     `โปรแกรมการดูแล: ${programs.map((p) => `${p.title} (${p.short})`).join(' | ')}`,

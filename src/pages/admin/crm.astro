@@ -1,0 +1,119 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="ฐานข้อมูลลูกค้า" need="crm" eyebrow="Customers">
+  <div id="crBody"><p class="sub">กำลังโหลด…</p></div>
+</AdminShell>
+<script>
+  import { table, button, group, select, send, remove, csv } from '../../data/adminui';
+  const adm = (window as any).adm;
+  const root = document.getElementById('crBody')!;
+  let d: any;
+  let view = 'leads';
+  let filter = 'open';
+  const STATUS: Record<string, string> = { new: 'สอบถามใหม่', contacted: 'ติดต่อแล้ว', visit: 'นัด/เยี่ยมชมแล้ว', admitted: 'เข้าพัก', lost: 'ไม่เข้าพัก' };
+  const SOURCES = ['', 'เว็บไซต์', 'Facebook', 'LINE', 'โทรศัพท์', 'Google', 'คนรู้จักแนะนำ', 'โรงพยาบาลส่งต่อ', 'เดินเข้ามาเอง', 'อื่นๆ'];
+  const srcOpts = SOURCES.map((s) => ({ v: s, t: s || 'ไม่ระบุ' }));
+  const dmy = (day: string) => (day ? new Date(day + 'T00:00:00+07:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '-');
+  const open = (l: any) => l.status !== 'admitted' && l.status !== 'lost';
+  const due = (l: any) => open(l) && l.next_follow && l.next_follow <= d.today;
+
+  async function load() {
+    const r = await adm.call('/crm/list', {});
+    if (!r.ok) { root.textContent = 'โหลดไม่สำเร็จ'; return; }
+    d = r.d;
+    draw();
+  }
+
+  const leadForm = (l?: any) =>
+    adm.edit(l ? 'ข้อมูลผู้สนใจ' : 'เพิ่มผู้สนใจ', [
+      { name: 'name', label: 'ชื่อผู้ติดต่อ', value: l?.name, required: true },
+      { name: 'phone', label: 'เบอร์โทร', value: l?.phone, max: 30 },
+      { name: 'branch', label: 'สาขาที่สนใจ', value: l?.branch || '', options: ['', ...d.branches].map((b: string) => ({ v: b, t: b || 'ยังไม่ระบุ' })) },
+      { name: 'relation', label: 'เกี่ยวข้องกับผู้ป่วย', value: l?.relation, max: 60 },
+      { name: 'detail', label: 'อาการ / รายละเอียด', value: l?.detail, max: 300 },
+      { name: 'source', label: 'รู้จักเราจาก', value: l?.source || '', options: srcOpts },
+      { name: 'status', label: 'สถานะ', value: l?.status || 'new', options: Object.entries(STATUS).map(([v, t]) => ({ v, t })) },
+      { name: 'lost_reason', label: 'เหตุผลที่ไม่เข้าพัก', value: l?.lost_reason, max: 200 },
+      { name: 'next_follow', label: 'วันติดตามครั้งต่อไป', type: 'date', value: l?.next_follow },
+    ], (v: any) => send('/crm/lead', { ...v, id: l?.id }, load));
+
+  function history(l: any) {
+    const dlg = document.createElement('dialog'); dlg.className = 'adm-dlg';
+    dlg.append(adm.el('h3', `ประวัติติดตาม · ${l.name}`));
+    const logs = d.logs.filter((x: any) => x.lead_id === l.id);
+    for (const x of logs) dlg.append(adm.el('p', `${adm.fmt(x.at)} · ${x.by_name}: ${x.text}`, 'sub'));
+    if (!logs.length) dlg.append(adm.el('p', 'ยังไม่มีบันทึก', 'sub'));
+    dlg.append(group(
+      button('+ บันทึกการติดต่อ', () => { dlg.close(); adm.edit(`บันทึกการติดต่อ · ${l.name}`, [{ name: 'text', label: 'คุยอะไรไป ผลเป็นอย่างไร', max: 300, required: true }], (v: any) => send('/crm/lead/log', { ...v, id: l.id }, load)); }, 'btn gold'),
+      button('ปิด', () => dlg.close(), 'btn'),
+    ));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg); dlg.showModal();
+  }
+
+  function draw() {
+    root.textContent = '';
+    const bar = adm.el('div', '', 'adm-row');
+    bar.append(select('หน้า', [['leads', 'ผู้สนใจและการติดตาม'], ['residents', 'ผู้เข้าพักและญาติ'], ['stats', 'วิเคราะห์ผล']], view, (v) => { view = v; draw(); }));
+    root.append(bar);
+    const n = d.leads.filter(due).length;
+    if (n) root.append(adm.el('p', `⏰ ถึงกำหนดติดตาม ${n} ราย`, 'adm-alert'));
+    if (view === 'leads') drawLeads(bar); else if (view === 'residents') drawResidents(); else drawStats();
+  }
+
+  function drawLeads(bar: HTMLElement) {
+    bar.append(
+      select('สถานะ', [['open', 'กำลังติดตาม'], ['due', 'ถึงกำหนดติดตาม'], ['all', 'ทั้งหมด'], ...Object.entries(STATUS)], filter, (v) => { filter = v; draw(); }),
+      button('+ เพิ่มผู้สนใจ', () => leadForm(), 'btn gold'),
+      button('โหลด CSV', () => csv('leads.csv', [['วันที่', 'ชื่อ', 'โทร', 'สาขา', 'รู้จักจาก', 'สถานะ', 'เหตุผลไม่เข้าพัก', 'วันติดตาม', 'รายละเอียด'],
+        ...d.leads.map((l: any) => [new Date((l.created_at + 25200) * 1000).toISOString().slice(0, 10), l.name, l.phone, l.branch, l.source, STATUS[l.status], l.lost_reason, l.next_follow, l.detail])]), 'btn'),
+    );
+    const rows = d.leads.filter((l: any) => (filter === 'all' ? true : filter === 'open' ? open(l) : filter === 'due' ? due(l) : l.status === filter));
+    root.append(table(['วันที่ติดต่อ', 'ชื่อ / โทร', 'สาขา', 'รู้จักจาก', 'สถานะ', 'ติดตามครั้งต่อไป', 'จัดการ'],
+      rows.map((l: any) => [
+        adm.fmt(l.created_at), `${l.name}${l.phone ? ' · ' + l.phone : ''}${l.detail ? ' · ' + l.detail : ''}`, l.branch || '-', l.source || '-',
+        STATUS[l.status] + (l.lost_reason ? ` (${l.lost_reason})` : ''), dmy(l.next_follow),
+        group(button('แก้ไข', () => leadForm(l)), button('ติดตาม', () => history(l)), button('ลบ', () => remove(`ลบข้อมูลของ "${l.name}" และประวัติติดตาม?`, '/crm/lead/delete', { id: l.id }, load))),
+      ]),
+      (i) => (rows[i] && due(rows[i]) ? 'low' : '')));
+  }
+
+  function drawResidents() {
+    root.append(table(['ผู้เข้าพัก', 'สาขา / ห้อง', 'โปรแกรม', 'ญาติ', 'รู้จักจาก', 'วันเข้าพัก', 'วันออก', ''],
+      d.residents.map((x: any) => [x.name, `${x.branch}${x.room ? ' · ' + x.room : ''}`, x.program || '-', String(x.families), x.source || '-', dmy(x.admitted_on), dmy(x.discharged_on),
+        button('แก้ไข', () => adm.edit(x.name, [
+          { name: 'admitted_on', label: 'วันเข้าพัก', type: 'date', value: x.admitted_on },
+          { name: 'discharged_on', label: 'วันออก (เว้นว่างถ้ายังพักอยู่)', type: 'date', value: x.discharged_on },
+          { name: 'source', label: 'รู้จักเราจาก', value: x.source, options: srcOpts },
+        ], (v: any) => send('/crm/resident', { ...v, id: x.id }, load)))])));
+  }
+
+  function count(rows: any[], key: (r: any) => string) {
+    const m = new Map<string, any[]>();
+    for (const r of rows) { const k = key(r) || 'ไม่ระบุ'; m.set(k, [...(m.get(k) || []), r]); }
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+  }
+  const rate = (rows: any[]) => (rows.length ? Math.round((rows.filter((l) => l.status === 'admitted').length / rows.length) * 100) + '%' : '-');
+
+  function drawStats() {
+    const L = d.leads;
+    const closed = L.filter((l: any) => !open(l));
+    const tiles = adm.el('div', '', 'adm-row');
+    for (const [k, v] of [['ผู้สนใจทั้งหมด', L.length], ['กำลังติดตาม', L.filter(open).length], ['เข้าพัก', L.filter((l: any) => l.status === 'admitted').length], ['อัตราปิดการขาย (เฉพาะที่ปิดแล้ว)', rate(closed)], ['ผู้พักอยู่ตอนนี้', d.residents.filter((r: any) => !r.discharged_on).length]] as [string, number | string][]) {
+      const t = adm.el('div', '', 'adm-stat visit adm-card'); t.append(adm.el('small', k), adm.el('b', String(v))); tiles.append(t);
+    }
+    root.append(tiles);
+    const month = (l: any) => new Date((l.created_at + 25200) * 1000).toISOString().slice(0, 7);
+    const section = (title: string, head: string, rows: [string, any[]][]) => {
+      root.append(adm.el('h3', title));
+      root.append(table([head, 'ผู้สนใจ', 'เข้าพัก', 'ไม่เข้าพัก', 'อัตราเข้าพัก'], rows.map(([k, r]) => [k, String(r.length), String(r.filter((l) => l.status === 'admitted').length), String(r.filter((l) => l.status === 'lost').length), rate(r)])));
+    };
+    section('รายเดือน', 'เดือน', count(L, month).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12));
+    section('ตามช่องทางที่รู้จัก', 'ช่องทาง', count(L, (l) => l.source));
+    section('ตามสาขา', 'สาขา', count(L, (l) => l.branch));
+    root.append(adm.el('h3', 'เหตุผลที่ไม่เข้าพัก'));
+    root.append(table(['เหตุผล', 'จำนวน'], count(L.filter((l: any) => l.status === 'lost'), (l) => l.lost_reason).map(([k, r]) => [k, String(r.length)])));
+  }
+  adm.ready(load);
+</script>

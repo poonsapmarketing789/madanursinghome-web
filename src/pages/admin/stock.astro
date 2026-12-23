@@ -1,0 +1,100 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+---
+<AdminShell title="สต็อกสินค้า" need="stock" eyebrow="Stock">
+  <div id="stBody"><p class="sub">กำลังโหลด…</p></div>
+</AdminShell>
+<script>
+  import { table, button, group, select, send, remove, baht } from '../../data/adminui';
+  const adm = (window as any).adm;
+  const root = document.getElementById('stBody')!;
+  let branch = '';
+  let d: any;
+  const DN = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+  const TYPE: Record<string, string> = { in: 'รับเข้า', out: 'เบิกออก', count: 'นับสต็อก', use: 'เบิกให้ผู้ป่วย', return: 'ยกเลิกการเบิก' };
+
+  async function load() {
+    const r = await adm.call('/stock/list', {});
+    if (!r.ok) { root.textContent = 'โหลดไม่สำเร็จ'; return; }
+    d = r.d;
+    branch = branch || d.branches[0];
+    draw();
+  }
+
+  function itemForm(it?: any) {
+    const fields: any[] = [
+      { name: 'branch', label: 'สาขา', value: it?.branch || branch, options: d.branches.map((b: string) => ({ v: b, t: b })) },
+      { name: 'name', label: 'ชื่อสินค้า', value: it?.name, required: true },
+      { name: 'unit', label: 'หน่วยนับ', value: it?.unit || 'ชิ้น', max: 20, required: true },
+      { name: 'price', label: 'ราคาคิดกับญาติ ต่อหน่วย (บาท)', type: 'number', step: '0.01', value: it?.price ?? 0, required: true },
+      { name: 'min_qty', label: 'จำนวนขั้นต่ำ (แจ้งเตือนเมื่อถึง, 0 = ไม่เตือน)', type: 'number', step: '0.01', value: it?.min_qty ?? 0, required: true },
+    ];
+    if (!it) fields.push({ name: 'qty', label: 'จำนวนตั้งต้น', type: 'number', step: '0.01', value: 0, required: true });
+    adm.edit(it ? 'แก้ไขสินค้า' : 'เพิ่มสินค้า', fields, (v: any) => send('/stock/item', { ...v, id: it?.id }, load));
+  }
+
+  const moveForm = (it: any, type: string) =>
+    adm.edit(`${TYPE[type]} · ${it.name} (คงเหลือ ${it.qty} ${it.unit})`, [
+      { name: 'qty', label: type === 'count' ? 'จำนวนที่นับได้จริง' : 'จำนวน', type: 'number', step: '0.01', required: true },
+      { name: 'note', label: 'หมายเหตุ', max: 200 },
+    ], (v: any) => send('/stock/move', { ...v, item_id: it.id, type }, load));
+
+  function draw() {
+    root.textContent = '';
+    const items = d.items.filter((i: any) => i.branch === branch);
+    const low = items.filter((i: any) => i.min_qty > 0 && i.qty <= i.min_qty);
+    const bar = adm.el('div', '', 'adm-row');
+    bar.append(select('สาขา', d.branches.map((b: string) => [b, b]), branch, (v) => { branch = v; draw(); }), button('+ เพิ่มสินค้า', () => itemForm(), 'btn gold'));
+    root.append(bar);
+    if (low.length) root.append(adm.el('p', `⚠️ ของถึงขั้นต่ำ ${low.length} รายการ: ${low.map((i: any) => `${i.name} (${i.qty} ${i.unit})`).join(', ')}`, 'adm-alert'));
+
+    root.append(table(['สินค้า', 'คงเหลือ', 'ขั้นต่ำ', 'ราคา/หน่วย', 'จัดการ'],
+      items.map((it: any) => [
+        it.name, `${baht(it.qty)} ${it.unit}`, baht(it.min_qty), baht(it.price),
+        group(button('รับเข้า', () => moveForm(it, 'in')), button('เบิกออก', () => moveForm(it, 'out')), button('นับ', () => moveForm(it, 'count')), button('แก้ไข', () => itemForm(it)),
+          button('ลบ', () => remove(`ลบ "${it.name}" และประวัติของสินค้านี้?`, '/stock/item/delete', { id: it.id }, load))),
+      ]),
+      (i) => (items[i] && items[i].min_qty > 0 && items[i].qty <= items[i].min_qty ? 'low' : '')));
+
+    if (d.personal.length) {
+      root.append(adm.el('h3', 'ของส่วนตัวผู้ป่วยที่ใกล้หมด'));
+      root.append(table(['ผู้ป่วย', 'ของใช้', 'คงเหลือ'], d.personal.map((p: any) => [p.resident, p.name, `${p.qty} ${p.unit}`])));
+    }
+
+    const sc = d.schedules.find((s: any) => s.branch === branch) || { freq: 'none', day: 1, time: '09:00' };
+    const freq = { none: 'ไม่แจ้งเตือน', daily: 'ทุกวัน', weekly: 'ทุกสัปดาห์', monthly: 'ทุกเดือน' } as Record<string, string>;
+    root.append(adm.el('h3', 'กำหนดเวลาเช็กสต็อก'));
+    const card = adm.el('div', '', 'visit adm-card');
+    card.append(adm.el('p', sc.freq === 'none' ? 'ยังไม่ได้ตั้งรอบเช็ก' : `${freq[sc.freq]}${sc.freq === 'weekly' ? ' วัน' + DN[sc.day] : sc.freq === 'monthly' ? ' วันที่ ' + sc.day : ''} เวลา ${sc.time} น.`));
+    card.append(button('ตั้งรอบเช็ก', () => adm.edit(`รอบเช็กสต็อก · ${branch}`, [
+      { name: 'freq', label: 'ความถี่', value: sc.freq, options: Object.entries(freq).map(([v, t]) => ({ v, t })) },
+      { name: 'day', label: 'รายสัปดาห์: 0=อาทิตย์ ถึง 6=เสาร์ · รายเดือน: วันที่ 1-28', type: 'number', value: sc.day },
+      { name: 'time', label: 'เวลา', type: 'time', value: sc.time, required: true },
+    ], (v: any) => send('/stock/schedule', { ...v, branch }, load)), 'btn'));
+    root.append(card);
+
+    root.append(adm.el('h3', 'ผู้รับแจ้งเตือนทาง LINE'));
+    const lc = adm.el('div', '', 'visit adm-card');
+    if (!d.line) lc.append(adm.el('p', 'ระบบยังไม่ได้ตั้งค่า LINE จึงยังส่งแจ้งเตือนไม่ได้', 'adm-alert'));
+    lc.append(adm.el('p', 'ให้ผู้รับเพิ่มเพื่อนและทักแชท LINE ของศูนย์หนึ่งครั้ง แล้วติ๊กชื่อที่นี่', 'hint'));
+    const grid = adm.el('div', '', 'perm-grid');
+    for (const c of d.contacts) {
+      const l = adm.el('label'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = c.id; cb.checked = !!c.selected;
+      l.append(cb, (c.name || 'ไม่ทราบชื่อ') + (c.family_id ? ' (ญาติผู้ป่วย)' : '')); grid.append(l);
+    }
+    if (!d.contacts.length) grid.append(adm.el('p', 'ยังไม่มีคนทักแชท LINE เข้ามา', 'sub'));
+    const msg = adm.el('p', '', 'status');
+    const save = button('บันทึกผู้รับ', async () => {
+      const ids = [...grid.querySelectorAll<HTMLInputElement>('input:checked')].map((x) => x.value);
+      msg.textContent = (await send('/stock/recipients', { ids }, load)) || 'บันทึกแล้ว';
+    }, 'btn gold');
+    const test = button('ส่งข้อความทดสอบ', async () => { msg.textContent = (await send('/stock/test', {}, () => {})) || 'ส่งแล้ว ตรวจใน LINE'; }, 'btn');
+    lc.append(grid, group(save, test), msg);
+    root.append(lc);
+
+    root.append(adm.el('h3', 'ประวัติเคลื่อนไหวล่าสุด'));
+    root.append(table(['เวลา', 'สินค้า', 'รายการ', 'จำนวน', 'คงเหลือ', 'หมายเหตุ', 'โดย'],
+      d.moves.filter((m: any) => m.branch === branch).map((m: any) => [adm.fmt(m.at), m.name, TYPE[m.type] || m.type, (m.delta > 0 ? '+' : '') + m.delta, `${m.after} ${m.unit}`, m.note, m.by_name])));
+  }
+  adm.ready(load);
+</script>

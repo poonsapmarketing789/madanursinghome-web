@@ -3,7 +3,7 @@ import Icon from '../components/Icon.astro';
 import { u } from '../data/site';
 import Base from '../layouts/Base.astro';
 import { Image } from 'astro:assets';
-import { site } from '../data/site';
+import { site, sansaiPrices } from '../data/site';
 import { photo } from '../data/photos';
 const price = site.priceFrom.toLocaleString('th-TH');
 ---
@@ -12,9 +12,31 @@ const price = site.priceFrom.toLocaleString('th-TH');
     <div class="wrap">
       <p class="crumb"><a href={u('/')}>หน้าแรก</a> › ห้องพักและราคา</p>
       <h1>ห้องพักและราคา</h1>
-      <p class="price">เริ่มต้น {price} <small>บาท/เดือน</small></p>
+      <p class="price">เริ่มต้น {price} <small>บาท/เดือน (สาขาสันทราย)</small></p>
       <p><strong>ราคานี้รวม:</strong> {site.priceIncludes}</p>
       <p class="note">ราคาแต่ละประเภทห้องและค่าใช้จ่ายเพิ่มเติม (ถ้ามี) ขึ้นอยู่กับสาขา อาการ และความต้องการของผู้ป่วย กรุณาโทรสอบถามหรือนัดเยี่ยมชมเพื่อประเมินค่าบริการ</p>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <h2>ค่าบริการ สาขาสันทราย เชียงใหม่</h2>
+      <div class="grid">
+        {sansaiPrices.monthly.map((m) => (
+          <article class="card">
+            <h3>{m.room}</h3>
+            <p class="price">{m.price.toLocaleString('th-TH')} <small>บาท/เดือน (30 วัน)</small></p>
+            <p>ราคาปกติ <s>{m.was.toLocaleString('th-TH')}</s> บาท</p>
+          </article>
+        ))}
+        {sansaiPrices.short.map((s) => (
+          <article class="card">
+            <h3>{s.name}</h3>
+            <p><strong>{s.price}</strong>{s.note && <><br />{s.note}</>}</p>
+            <ul>{s.includes.map((i) => (<li>{i}</li>))}</ul>
+          </article>
+        ))}
+      </div>
+      <p class="note">สาขาพาน เชียงราย กรุณาโทรสอบถามค่าบริการ</p>
     </div>
   </section>
   <section class="alt">
@@ -28,7 +50,7 @@ const price = site.priceFrom.toLocaleString('th-TH');
         </article>
         <article class="card">
           <h3>ห้อง VIP</h3>
-          <p>มีห้อง VIP ให้บริการ (รายละเอียดและรูปห้องกำลังจัดทำ โปรดโทรสอบถาม)</p>
+          <p>ห้องเตียงเดี่ยว (รูปห้องกำลังจัดทำ โปรดโทรสอบถาม)</p>
         </article>
       </div>
       <div class="btn-row"><a class="btn gold" href={`tel:${site.phones[0].tel}`}><Icon name="phone" />โทร {site.phones[0].display}</a><a class="btn ghost" href={u('/visit/')}>นัดเยี่ยมชม</a></div>

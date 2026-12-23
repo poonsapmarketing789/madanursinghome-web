@@ -7,7 +7,7 @@ const { only } = Astro.props;
 const [mapPhan, mapSansai] = site.maps;
 
 const all = [
-  { key: 'phone', icon: 'phone', tone: 'gold', label: 'โทรศัพท์', value: site.phones[0].display, href: `tel:${site.phones[0].tel}` },
+  ...site.phones.map((p) => ({ key: 'phone', icon: 'phone', tone: 'gold', label: 'โทรศัพท์', value: p.display, href: `tel:${p.tel}` })),
   { key: 'line', icon: 'line', tone: 'line', label: 'LINE', value: site.lineId, href: site.lineUrl },
   { key: 'facebook', icon: 'facebook', tone: 'fb', label: 'Facebook', value: site.facebookName, href: site.facebookUrl },
   { key: 'address', icon: 'pin', tone: 'plum', label: 'สาขาพาน เชียงราย', value: site.address, href: mapPhan.url },

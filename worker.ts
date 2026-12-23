@@ -7,7 +7,8 @@
 
 import { Env, json, clean, sameOrigin, rateOk } from './worker/util';
 import { handlePortal } from './worker/portal';
-import { handleLine } from './worker/line';
+import { handleLine, pushText } from './worker/line';
+import { runStockSchedule, recipients } from './worker/stock';
 
 async function handleVisit(req: Request, env: Env): Promise<Response> {
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
@@ -40,7 +41,19 @@ async function handleVisit(req: Request, env: Env): Promise<Response> {
   const digits = phone.replace(/^\+66/, '0').replace(/\D/g, '');
   if (!name || digits.length < 9 || digits.length > 10 || !consent) return json({ ok: false, error: 'invalid' }, 422);
 
-  if (!env.LINE_CHANNEL_ACCESS_TOKEN || !env.LINE_TO) return json({ ok: false, error: 'not_configured' }, 503);
+  // keep the request as a sales lead first, so it is never lost when LINE is unavailable
+  let saved = false;
+  if (env.DB) {
+    const now = Math.floor(Date.now() / 1000);
+    const detail = [date && `สะดวก ${date} ${time}`, note].filter(Boolean).join(' · ');
+    try {
+      await env.DB.prepare("INSERT INTO leads (name, phone, branch, relation, detail, source, status, created_at, updated_at) VALUES (?,?,?,?,?,'เว็บไซต์','new',?,?)")
+        .bind(name, phoneRaw, branch, relation, detail, now, now).run();
+      saved = true;
+    } catch (e) {
+      console.log('lead insert failed', String(e));
+    }
+  }
 
   const text = [
     '📋 คำขอนัดเยี่ยมชม MADA Nursinghome',
@@ -55,15 +68,19 @@ async function handleVisit(req: Request, env: Env): Promise<Response> {
     .filter(Boolean)
     .join('\n');
 
+  const extra = env.DB ? await recipients(env).catch(() => []) : [];
+  if (extra.length) await pushText(env, extra, text);
+  if (!env.LINE_CHANNEL_ACCESS_TOKEN || !env.LINE_TO) return saved || extra.length ? json({ ok: true }) : json({ ok: false, error: 'not_configured' }, 503);
+
   try {
     const res = await fetch(env.LINE_API_URL || 'https://api.line.me/v2/bot/message/push', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` },
       body: JSON.stringify({ to: env.LINE_TO, messages: [{ type: 'text', text }] }),
     });
-    if (!res.ok) return json({ ok: false, error: 'line', status: res.status }, 502);
+    if (!res.ok && !saved) return json({ ok: false, error: 'line', status: res.status }, 502);
   } catch {
-    return json({ ok: false, error: 'line' }, 502);
+    if (!saved) return json({ ok: false, error: 'line' }, 502);
   }
   return json({ ok: true });
 }
@@ -78,9 +95,13 @@ export default {
       if (route === 'visit') return handleVisit(req, env);
       if (route === 'line') return handleLine(req, env);
       // AI chat widget is switched off for now (LINE bot planned): if (route === 'chat') return handleChat(req, env);
-      if (route.startsWith('portal/') || route.startsWith('admin/')) return handlePortal(req, env, base, route);
+      if (route.startsWith('portal/') || route.startsWith('admin/') || route.startsWith('student/')) return handlePortal(req, env, base, route);
       return json({ ok: false, error: 'not_found' }, 404);
     }
     return env.ASSETS.fetch(req);
+  },
+  // cron: stock-check reminders
+  async scheduled(_c: unknown, env: Env): Promise<void> {
+    await runStockSchedule(env);
   },
 };

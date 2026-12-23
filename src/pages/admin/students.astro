@@ -1,0 +1,313 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+import { u } from '../../data/site';
+---
+<AdminShell title="ระบบนักเรียน" need="students" eyebrow="โรงเรียนอุปถัมภ์บริบาล">
+  <p class="hint">โรงเรียนอุปถัมภ์บริบาล · นักเรียนดูข้อมูลของตัวเองได้ที่ <a href={u('/student/')}>{u('/student/')}</a></p>
+  <div class="adm-row" id="stuTabs"></div>
+  <p class="status" id="stuMsg" role="status"></p>
+  <div id="stuBody"><p class="sub">กำลังโหลด…</p></div>
+</AdminShell>
+<script>
+  import { table, button, group, select, input, baht } from '../../data/adminui';
+  const adm = (window as any).adm;
+  const root = document.getElementById('stuBody')!;
+  const msg = document.getElementById('stuMsg')!;
+
+  const STATUS: Record<string, string> = { studying: 'กำลังเรียน', graduated: 'จบแล้ว', paused: 'พักการเรียน', left: 'ออก' };
+  const MODE: Record<string, string> = { onsite: 'Onsite', online: 'Online' };
+  const MARK: Record<string, string> = { present: 'มา', late: 'สาย', absent: 'ขาด', leave: 'ลา' };
+  const METHOD: Record<string, string> = { cash: 'เงินสด', transfer: 'โอน' };
+  const ERR: Record<string, string> = {
+    invalid: 'กรอกข้อมูลไม่ครบหรือไม่ถูกต้อง', forbidden: 'ไม่มีสิทธิ์ทำรายการนี้', exists: 'ลงเรียนรุ่นนี้อยู่แล้ว', name_taken: 'ชื่อนี้ถูกใช้แล้ว',
+    in_use: 'รุ่นนี้มีนักเรียน คาบเรียน หรือรายการคะแนนอยู่ ลบไม่ได้', over_balance: 'จำนวนเงินเกินยอดค้าง', score_over_max: 'คะแนนต้องอยู่ระหว่าง 0 ถึงคะแนนเต็ม',
+    course_mismatch: 'ย้ายได้เฉพาะรุ่นในหลักสูตรเดียวกัน',
+  };
+  const opts = (o: Record<string, string>) => Object.entries(o).map(([v, t]) => ({ v, t }));
+  const todayStr = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const dmy = (d: string) => (d ? new Date(d + 'T00:00:00+07:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '-');
+  const fullName = (s: any) => `${s.prefix}${s.first_name} ${s.last_name}`;
+
+  let tab = 'reg';
+  let base: any; // students page, courses, cohorts
+  let q = '', cohort = 0, status = '', page = 0;
+  let work = 0; // cohort selected in the class / fee / score tabs
+  let openId = 0;
+
+  const api = (path: string, body: unknown = {}) => adm.call('/school/' + path, body);
+  const errText = (r: any) => ERR[r.d.error] || 'ทำรายการไม่สำเร็จ';
+  // POST, then redraw. Returns '' or the error text (the shape adm.edit expects).
+  async function send(path: string, body: unknown) {
+    const r = await api(path, body);
+    if (!r.ok) return errText(r);
+    await refresh();
+    return '';
+  }
+  async function act(path: string, body: unknown, question?: string) {
+    if (question && !confirm(question)) return;
+    const err = await send(path, body);
+    msg.textContent = err;
+  }
+  const h3 = (t: string) => adm.el('h3', t);
+  const bar = (...n: Node[]) => { const d = adm.el('div', '', 'adm-row'); d.append(...n); return d; };
+
+  const cohortOptions = (course?: string) => base.cohorts.filter((k: any) => !course || k.course === course).map((k: any) => ({ v: String(k.id), t: `${k.course} · ${k.name}` }));
+
+  // ---------- registry ----------
+  const personFields = (s: any = {}) => [
+    { name: 'prefix', label: 'คำนำหน้า', value: s.prefix, max: 20 },
+    { name: 'first_name', label: 'ชื่อ', value: s.first_name, required: true, max: 60 },
+    { name: 'last_name', label: 'นามสกุล', value: s.last_name, required: true, max: 60 },
+    { name: 'birthdate', label: 'วันเกิด', type: 'date', value: s.birthdate },
+    { name: 'phone', label: 'โทร', value: s.phone, max: 30 },
+    { name: 'address', label: 'ที่อยู่', value: s.address, max: 300 },
+    { name: 'guardian_name', label: 'ผู้ปกครอง / ผู้ติดต่อฉุกเฉิน', value: s.guardian_name, max: 120 },
+    { name: 'guardian_rel', label: 'ความสัมพันธ์', value: s.guardian_rel, max: 40 },
+    { name: 'guardian_phone', label: 'โทรผู้ติดต่อ', value: s.guardian_phone, max: 30 },
+  ];
+  const enrollFields = () => [
+    { name: 'cohort_id', label: 'รุ่น', options: cohortOptions(), value: cohortOptions()[0]?.v },
+    { name: 'mode', label: 'รูปแบบเรียน', options: opts(MODE), value: 'onsite' },
+    { name: 'enrolled_on', label: 'วันสมัคร', type: 'date', value: todayStr() },
+  ];
+
+  async function drawRegistry() {
+    if (openId) return drawStudent();
+    const search = input('ค้นหา ชื่อ/รหัส', 'search', q, (v) => { q = v; page = 0; refresh(); });
+    root.append(bar(
+      search,
+      select('รุ่น', [['0', 'ทุกรุ่น'], ...cohortOptions().map((o: any) => [o.v, o.t] as [string, string])], String(cohort), (v) => { cohort = Number(v); page = 0; refresh(); }),
+      select('สถานะ', [['', 'ทุกสถานะ'], ...Object.entries(STATUS)], status, (v) => { status = v; page = 0; refresh(); }),
+    ));
+    if (adm.can('stuedit')) {
+      root.append(button('+ เพิ่มนักเรียน', () => {
+        if (!base.cohorts.length) { alert('ยังไม่มีรุ่นเรียน ให้ผู้ดูแลสร้างรุ่นก่อน (แท็บ "รุ่นและหลักสูตร")'); return; }
+        adm.edit('เพิ่มนักเรียน', [...personFields(), ...enrollFields()], (v: any) => send('student/save', v));
+      }, 'btn gold'));
+    }
+    root.append(h3(`นักเรียน ${base.total} คน`));
+    root.append(table(['รหัส', 'ชื่อ', 'โทร', 'รุ่น', ''],
+      base.students.map((s: any) => [s.code, fullName(s), s.phone || '-', s.cohorts || '-', button('เปิดดู', () => { openId = s.id; refresh(); })])));
+    const pages = Math.ceil(base.total / base.pageSize);
+    if (pages > 1) {
+      root.append(group(
+        button('ก่อนหน้า', () => { if (page > 0) { page--; refresh(); } }),
+        adm.el('span', `หน้า ${page + 1}/${pages}`),
+        button('ถัดไป', () => { if (page < pages - 1) { page++; refresh(); } }),
+      ));
+    }
+  }
+
+  async function drawStudent() {
+    const r = await api('student/get', { id: openId });
+    if (!r.ok) { openId = 0; msg.textContent = errText(r); return drawRegistry(); }
+    const { student: s, enrollments, payments } = r.d;
+    root.textContent = '';
+    root.append(button('← กลับรายชื่อ', () => { openId = 0; refresh(); }, 'btn'), h3(`${s.code} · ${fullName(s)}`));
+    root.append(table(['ข้อมูล', ''], [
+      ['วันเกิด', dmy(s.birthdate)], ['โทร', s.phone || '-'], ['ที่อยู่', s.address || '-'],
+      ['ผู้ติดต่อ', [s.guardian_name, s.guardian_rel && `(${s.guardian_rel})`, s.guardian_phone].filter(Boolean).join(' ') || '-'],
+      ['บัญชีนักเรียน', !s.has_login ? 'ยังไม่ได้สร้างรหัส' : s.consent_at ? 'ใช้งานแล้ว' : 'ยังไม่เคยเข้าใช้'],
+    ]));
+    const buttons: Node[] = [];
+    if (adm.can('stuedit')) {
+      buttons.push(button('แก้ข้อมูล', () => adm.edit('แก้ข้อมูลนักเรียน', personFields(s), (v: any) => send('student/save', { ...v, id: s.id }))));
+      buttons.push(button('+ ลงเรียนรุ่นใหม่', () => adm.edit('ลงเรียนรุ่นใหม่', enrollFields(), (v: any) => send('enroll/add', { ...v, student_id: s.id }))));
+    }
+    if (adm.can('stuadmin')) {
+      buttons.push(button(s.has_login ? 'รีเซ็ตรหัสผ่าน' : 'สร้างรหัสผ่านนักเรียน', async () => {
+        if (!confirm('สร้างรหัสผ่านชั่วคราวใหม่? รหัสเดิมจะใช้ไม่ได้')) return;
+        const res = await api('student/reset', { id: s.id });
+        if (!res.ok) { msg.textContent = errText(res); return; }
+        await refresh();
+        const box = adm.el('div', '', 'visit adm-card');
+        adm.showCode(box, `รหัสนักเรียน ${res.d.code} · รหัสผ่านชั่วคราว (แสดงครั้งเดียว)`, res.d.password);
+        root.prepend(box);
+      }));
+      buttons.push(button('ลบนักเรียนถาวร', () => {
+        if (!confirm(`ลบ ${fullName(s)} พร้อมการลงเรียน เวลาเรียน คะแนน และประวัติจ่ายเงินทั้งหมด? กู้คืนไม่ได้`)) return;
+        openId = 0; act('student/delete', { id: s.id });
+      }));
+    }
+    if (buttons.length) root.append(group(...buttons));
+
+    for (const e of enrollments) {
+      root.append(h3(`${e.course} · ${e.cohort} (${MODE[e.mode]}) · ${STATUS[e.status]}`));
+      const lines: string[][] = [['ชั่วโมงเรียนสะสม', e.target_hours ? `${e.hours} / ${e.target_hours}` : String(e.hours)]];
+      if (e.fee !== undefined) lines.push(['ค่าเรียน', `${baht(e.fee)} บาท${e.fee_reason ? ` · ${e.fee_reason}` : ''}`], ['จ่ายแล้ว / ค้าง', `${baht(e.paid)} / ${baht(e.fee - e.paid)} บาท`]);
+      if (e.grades) lines.push(['คะแนนรวม', e.grades.pct === null ? '-' : `${e.grades.pct}% ${e.grades.passed === null ? '(ยังกรอกไม่ครบ)' : e.grades.passed ? '· ผ่าน' : '· ไม่ผ่าน'}`]);
+      root.append(table(['สรุป', ''], lines));
+      if (adm.can('stuedit')) {
+        root.append(button('แก้สถานะ / รูปแบบ', () => adm.edit('แก้การลงเรียน', [
+          { name: 'status', label: 'สถานะ', options: opts(STATUS), value: e.status },
+          { name: 'mode', label: 'รูปแบบเรียน', options: opts(MODE), value: e.mode },
+          ...(adm.can('stuadmin') ? [{ name: 'cohort_id', label: 'รุ่น', options: cohortOptions(e.course), value: String(e.cohort_id) }] : []),
+        ], (v: any) => send('enroll/update', { ...v, id: e.id }))));
+      }
+      if (e.fee !== undefined) {
+        const mine = payments.filter((p: any) => p.enroll_id === e.id);
+        if (mine.length) root.append(payTable(mine));
+        root.append(feeButtons(e));
+      }
+    }
+  }
+
+  // ---------- tuition ----------
+  const payTable = (list: any[]) => table(['วันที่', 'จำนวน', 'วิธี', 'หมายเหตุ', 'ผู้รับ', ''], list.map((p: any) => [
+    dmy(p.paid_on), baht(p.amount), METHOD[p.method], p.note || '-', p.by_name,
+    p.voided_at ? `ยกเลิกโดย ${p.voided_by}` : adm.can('stuadmin') ? button('ยกเลิก', () => act('fee/void', { id: p.id }, `ยกเลิกรายการ ${baht(p.amount)} บาท?`)) : '',
+  ]));
+  const feeButtons = (e: any) => {
+    const list: Node[] = [button('+ รับเงิน', () => adm.edit('รับค่าเรียน', [
+      { name: 'amount', label: `จำนวนเงิน (ค้าง ${baht(e.fee - e.paid)} บาท)`, type: 'number', step: '0.01', required: true },
+      { name: 'paid_on', label: 'วันที่จ่าย', type: 'date', value: todayStr(), required: true },
+      { name: 'method', label: 'วิธีจ่าย', options: opts(METHOD), value: 'cash' },
+      { name: 'note', label: 'หมายเหตุ', max: 200 },
+    ], (v: any) => send('fee/pay', { ...v, enroll_id: e.id })))];
+    if (adm.can('stuadmin')) list.push(button('แก้ยอดค่าเรียน', () => adm.edit('แก้ยอดค่าเรียน (ส่วนลด)', [
+      { name: 'fee', label: 'ยอดที่ต้องจ่าย (บาท)', type: 'number', step: '0.01', value: e.fee, required: true },
+      { name: 'reason', label: 'เหตุผล', required: true, max: 200 },
+    ], (v: any) => send('fee/set', { ...v, enroll_id: e.id }))));
+    return group(...list);
+  };
+
+  const cohortPicker = () => select('รุ่น', [['0', 'เลือกรุ่น'], ...cohortOptions().map((o: any) => [o.v, o.t] as [string, string])], String(work), (v) => { work = Number(v); refresh(); });
+
+  async function drawFees() {
+    root.append(bar(cohortPicker()));
+    if (!work) return;
+    const r = await api('fee/list', { cohort_id: work });
+    if (!r.ok) { msg.textContent = errText(r); return; }
+    const list = r.d.roster;
+    const due = list.reduce((s: number, x: any) => s + (x.fee - x.paid), 0);
+    root.append(h3(`ยอดค้างรวม ${baht(due)} บาท`));
+    root.append(table(['รหัส', 'ชื่อ', 'ค่าเรียน', 'จ่ายแล้ว', 'ค้าง', ''], list.map((x: any) => [x.code, fullName(x), baht(x.fee), baht(x.paid), baht(x.fee - x.paid),
+      group(feeButtons(x), button('ประวัติ', () => { tab = 'reg'; openId = x.student_id; refresh(); }))])));
+  }
+
+  // ---------- class attendance ----------
+  async function drawClasses() {
+    root.append(bar(cohortPicker()));
+    if (!work) return;
+    const r = await api('class/list', { cohort_id: work });
+    if (!r.ok) { msg.textContent = errText(r); return; }
+    const { classes, marks, roster } = r.d;
+    const classForm = (c?: any) => adm.edit(c ? 'แก้คาบเรียน' : 'เพิ่มคาบเรียน', [
+      { name: 'day', label: 'วันที่', type: 'date', value: c?.day || todayStr(), required: true },
+      { name: 'topic', label: 'หัวข้อ', value: c?.topic, required: true, max: 200 },
+      { name: 'hours', label: 'จำนวนชั่วโมง', type: 'number', step: '0.5', value: c?.hours ?? 3, required: true },
+    ], (v: any) => send('class/save', { ...v, id: c?.id, cohort_id: work }));
+    root.append(button('+ เพิ่มคาบเรียน', () => classForm(), 'btn gold'));
+    root.append(h3('ชั่วโมงสะสม'));
+    root.append(table(['รหัส', 'ชื่อ', 'ชั่วโมง'], roster.map((x: any) => [x.code, fullName(x), String(x.hours)])));
+    for (const c of classes) {
+      const box = document.createElement('details');
+      box.className = 'visit adm-card';
+      const mine = marks.filter((m: any) => m.class_id === c.id);
+      const sum = adm.el('summary', `${dmy(c.day)} · ${c.topic} · ${c.hours} ชม. · เช็กแล้ว ${mine.length}/${roster.length}`);
+      const picks: [number, HTMLSelectElement][] = [];
+      const rowsUi = roster.map((x: any) => {
+        const s = document.createElement('select');
+        s.setAttribute('aria-label', fullName(x));
+        for (const [v, t] of [['', '-'], ...Object.entries(MARK)]) { const o = adm.el('option', t) as HTMLOptionElement; o.value = v; s.append(o); }
+        s.value = mine.find((m: any) => m.enroll_id === x.id)?.status || '';
+        picks.push([x.id, s]);
+        return [x.code, fullName(x), s];
+      });
+      box.append(sum, table(['รหัส', 'ชื่อ', 'สถานะ'], rowsUi), group(
+        button('ทุกคนมา', () => picks.forEach(([, s]) => (s.value = 'present')), 'btn'),
+        button('บันทึกการเช็กชื่อ', () => {
+          const chosen = Object.fromEntries(picks.filter(([, s]) => s.value).map(([e, s]) => [e, s.value]));
+          if (!Object.keys(chosen).length) { msg.textContent = 'ยังไม่ได้เลือกสถานะ'; return; }
+          act('class/mark', { class_id: c.id, marks: chosen });
+        }, 'btn gold'),
+        button('แก้คาบ', () => classForm(c)),
+        button('ลบคาบ', () => act('class/delete', { id: c.id }, `ลบคาบ "${c.topic}" และการเช็กชื่อของคาบนี้?`)),
+      ));
+      root.append(box);
+    }
+  }
+
+  // ---------- scores ----------
+  async function drawGrades() {
+    root.append(bar(cohortPicker()));
+    if (!work) return;
+    const r = await api('grade/list', { cohort_id: work });
+    if (!r.ok) { msg.textContent = errText(r); return; }
+    const { items, scores, roster, pass_pct } = r.d;
+    const itemForm = (i?: any) => adm.edit(i ? 'แก้รายการประเมิน' : 'เพิ่มรายการประเมิน', [
+      { name: 'name', label: 'ชื่อรายการ', value: i?.name, required: true, max: 100 },
+      { name: 'max_score', label: 'คะแนนเต็ม', type: 'number', step: '0.01', value: i?.max_score ?? 100, required: true },
+    ], (v: any) => send('grade/item/save', { ...v, id: i?.id, cohort_id: work }));
+    root.append(button('+ เพิ่มรายการประเมิน', () => itemForm(), 'btn gold'));
+    root.append(adm.el('p', `เกณฑ์ผ่าน ${pass_pct}%`, 'hint'));
+    for (const i of items) {
+      const box = document.createElement('details');
+      box.className = 'visit adm-card';
+      const inputs: [number, HTMLInputElement][] = [];
+      const body = roster.map((x: any) => {
+        const f = document.createElement('input');
+        f.type = 'number'; f.min = '0'; f.max = String(i.max_score); f.step = '0.01';
+        f.setAttribute('aria-label', fullName(x));
+        f.value = scores.find((s: any) => s.item_id === i.id && s.enroll_id === x.id)?.score ?? '';
+        inputs.push([x.id, f]);
+        return [x.code, fullName(x), f];
+      });
+      const filled = scores.filter((s: any) => s.item_id === i.id).length;
+      box.append(adm.el('summary', `${i.name} · เต็ม ${i.max_score} · กรอกแล้ว ${filled}/${roster.length}`), table(['รหัส', 'ชื่อ', 'คะแนน'], body), group(
+        button('บันทึกคะแนน', () => act('grade/score', { item_id: i.id, scores: Object.fromEntries(inputs.map(([e, f]) => [e, f.value])) }), 'btn gold'),
+        button('แก้รายการ', () => itemForm(i)),
+        button('ลบรายการ', () => act('grade/item/delete', { id: i.id }, `ลบ "${i.name}" และคะแนนทั้งหมดของรายการนี้?`)),
+      ));
+      root.append(box);
+    }
+  }
+
+  // ---------- cohorts and courses ----------
+  function drawSettings() {
+    const cohortForm = (k?: any) => adm.edit(k ? 'แก้รุ่น' : 'สร้างรุ่น', [
+      ...(k ? [] : [{ name: 'course', label: 'หลักสูตร', options: base.courses.map((c: any) => ({ v: c.code, t: `${c.code} · ${c.title}` })), value: base.courses[0].code }]),
+      { name: 'name', label: 'ชื่อรุ่น', value: k?.name, required: true, max: 60 },
+      { name: 'start_on', label: 'วันเริ่ม', type: 'date', value: k?.start_on },
+      { name: 'end_on', label: 'วันจบ', type: 'date', value: k?.end_on },
+    ], (v: any) => send('cohort/save', { ...v, id: k?.id }));
+    root.append(h3('รุ่นเรียน'), button('+ สร้างรุ่น', () => cohortForm(), 'btn gold'));
+    root.append(table(['หลักสูตร', 'รุ่น', 'เริ่ม', 'จบ', 'นักเรียน', ''], base.cohorts.map((k: any) => [k.course, k.name, dmy(k.start_on), dmy(k.end_on), String(k.n),
+      group(button('แก้ไข', () => cohortForm(k)), button('ลบ', () => act('cohort/delete', { id: k.id }, `ลบรุ่น ${k.name}?`)))])));
+    root.append(h3('หลักสูตร'));
+    root.append(table(['หลักสูตร', 'Onsite', 'Online', 'ชั่วโมงเป้าหมาย', 'เกณฑ์ผ่าน', ''], base.courses.map((c: any) => [`${c.code} · ${c.title}`, baht(c.price_onsite), baht(c.price_online),
+      c.target_hours ? String(c.target_hours) : 'ยังไม่กำหนด', `${c.pass_pct}%`,
+      button('แก้ไข', () => adm.edit(`หลักสูตร ${c.code}`, [
+        { name: 'price_onsite', label: 'ค่าเรียน Onsite', type: 'number', value: c.price_onsite, required: true },
+        { name: 'price_online', label: 'ค่าเรียน Online', type: 'number', value: c.price_online, required: true },
+        { name: 'target_hours', label: 'ชั่วโมงเป้าหมาย (0 = ยังไม่กำหนด)', type: 'number', value: c.target_hours, required: true },
+        { name: 'pass_pct', label: 'เกณฑ์ผ่าน (%)', type: 'number', value: c.pass_pct, required: true },
+      ], (v: any) => send('course/save', { ...v, code: c.code })))])));
+    root.append(adm.el('p', 'ค่าเรียนใหม่มีผลกับการลงเรียนครั้งต่อไป ไม่เปลี่ยนยอดของนักเรียนที่ลงไว้แล้ว', 'hint'));
+  }
+
+  // ---------- frame ----------
+  const TABS: [string, string, string, () => unknown][] = [
+    ['reg', 'ทะเบียน', 'students', drawRegistry],
+    ['class', 'เช็กชื่อ', 'stuclass', drawClasses],
+    ['fee', 'ค่าเรียน', 'stufee', drawFees],
+    ['grade', 'คะแนน', 'stugrade', drawGrades],
+    ['set', 'รุ่นและหลักสูตร', 'stuadmin', drawSettings],
+  ];
+  let drawing = Promise.resolve();
+  // redraws are queued so two quick clicks cannot interleave their tables
+  const refresh = () => (drawing = drawing.then(async () => {
+    const r = await api('data', { q, cohort, status, page });
+    if (!r.ok) { root.textContent = errText(r); return; }
+    base = r.d;
+    msg.textContent = '';
+    const tabs = document.getElementById('stuTabs')!;
+    tabs.textContent = '';
+    for (const [key, label, perm] of TABS) {
+      if (adm.can(perm)) tabs.append(button(label, () => { tab = key; openId = 0; refresh(); }, key === tab ? 'btn gold' : 'btn'));
+    }
+    root.textContent = '';
+    await TABS.find((t) => t[0] === tab)![3]();
+  }).catch(() => { msg.textContent = 'โหลดไม่สำเร็จ'; }));
+  adm.ready(refresh);
+</script>

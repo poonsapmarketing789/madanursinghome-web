@@ -6,9 +6,10 @@ export const site = {
   url: 'https://madanursinghome.com',
   phones: [
     { display: '096-264-2692', tel: '+66962642692' },
+    { display: '088-225-2240', tel: '+66882252240' },
   ],
   address: 'เลขที่ 129 หมู่ 19 ต.เมืองพาน อ.พาน จ.เชียงราย 57120',
-  addressSansai: 'เลขที่ 210/38 หมู่ 2 ซอยหมู่บ้านดลพร เทศบาลเมืองแม่โจ้ อ.สันทราย จ.เชียงใหม่ 50210',
+  addressSansai: 'เลขที่ 509 หมู่ 11 ต.หนองหาร อ.สันทราย จ.เชียงใหม่',
   facebookName: 'มาดา เนิร์สซิ่ง โฮม ดูแลผู้สูงอายุหรือผู้ป่วยพักฟื้น',
   // Fill these in when known; the buttons appear automatically.
   lineId: '@madanursinghome',
@@ -20,7 +21,7 @@ export const site = {
     { label: 'สาขาพาน เชียงราย', url: 'https://maps.app.goo.gl/pkrUhyaiKrc2cRbr9' },
     { label: 'สาขาสันทราย เชียงใหม่', url: 'https://maps.app.goo.gl/oxgKf2TeMfYn33XcA' },
   ],
-  priceFrom: 27000,
+  priceFrom: 23000,
   priceIncludes:
     'ดูแลความสะอาดร่างกาย เสื้อผ้า สระผม ตัดผม ตัดเล็บ สปาเท้า กิจกรรมกายภาพบำบัดขั้นพื้นฐานโดยพยาบาลหรือผู้ช่วยเหลือคนไข้ กรณีผู้ป่วยติดเตียงหรือฟื้นฟู กิจกรรมบำบัดระหว่างวันโดยนักกิจกรรมบำบัด และดูแลเรื่องโภชนาการตามหลักมาตรฐาน',
 };
@@ -68,6 +69,18 @@ export const strengths = [
   },
 ];
 
+// Sansai branch price list (from the CI v.2 ad artwork). priceFrom above is its lowest monthly price.
+export const sansaiPrices = {
+  monthly: [
+    { room: 'ห้องพักเตียงคู่', price: 23000, was: 27000 },
+    { room: 'ห้องพัก VIP เตียงเดี่ยว', price: 39000, was: 41000 },
+  ],
+  short: [
+    { name: 'บริการรายวัน (ไป-กลับ)', price: '500 บาท/วัน', note: 'เวลา 08.00 - 16.00 น.', includes: ['อาหาร 1 มื้อ', 'อาหารว่าง 2 มื้อ', 'กิจกรรมกลุ่มกับผู้สูงอายุภายในศูนย์'] },
+    { name: 'บริการนอนพัก', price: '1,200 บาท/คืน หรือ 7,000 บาท/สัปดาห์', note: '', includes: ['อาหาร 3 มื้อ', 'อาหารว่าง 2 มื้อ', 'กิจกรรมกลุ่มกับผู้สูงอายุภายในศูนย์', 'กายภาพบำบัดโดยทีมงานผู้เชี่ยวชาญ'] },
+  ],
+};
+
 // Rooms for the home-page comparison table. '✓' = yes, any other text is shown as written.
 // VIP details/photos were not supplied yet: fill them in here and the table updates.
 export const rooms = {
@@ -86,7 +99,7 @@ export const rooms = {
     },
     {
       name: 'ห้อง VIP',
-      text: 'รายละเอียดและรูปห้องกำลังจัดทำ สอบถามทีมงานได้โดยตรง',
+      text: 'ห้องเตียงเดี่ยว รูปห้องกำลังจัดทำ สอบถามทีมงานได้โดยตรง',
       placeholder: true,
       photos: [
         { file: 'lounge', alt: 'ภาพตัวอย่าง ห้องนั่งเล่นและโซฟา' },

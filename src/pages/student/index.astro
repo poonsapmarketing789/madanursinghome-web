@@ -1,0 +1,129 @@
+---
+// The student's own read-only page (Uppathum care school). Contains no data; everything comes from the API after sign-in.
+import Base from '../../layouts/Base.astro';
+import { u } from '../../data/site';
+---
+<Base title="นักเรียนโรงเรียนอุปถัมภ์บริบาล" description="สำหรับนักเรียนโรงเรียนอุปถัมภ์บริบาล" noindex family>
+  <section class="stu">
+    <div class="wrap" id="stu" data-api={u('/api/student')}>
+      <h1>โรงเรียนอุปถัมภ์บริบาล</h1>
+
+      <form id="slogin" class="visit narrow" autocomplete="off" hidden>
+        <label>รหัสนักเรียน<input name="code" required maxlength="12" inputmode="numeric" autocomplete="username" /></label>
+        <label>รหัสผ่าน<input name="password" type="password" required maxlength="200" autocomplete="current-password" /></label>
+        <button class="btn gold" type="submit">เข้าสู่ระบบ</button>
+        <p class="status" role="status" aria-live="polite"></p>
+        <p class="hint">ยังไม่มีรหัสผ่านหรือลืมรหัส ติดต่อเจ้าหน้าที่โรงเรียน</p>
+      </form>
+
+      <form id="sfirst" class="visit narrow" autocomplete="off" hidden>
+        <h2>ตั้งรหัสผ่านของคุณ</h2>
+        <p id="sname"></p>
+        <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)<input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
+        <label>พิมพ์อีกครั้ง<input name="again" type="password" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
+        <div class="notice">
+          <b>การเก็บข้อมูลส่วนบุคคล</b>
+          <p>โรงเรียนเก็บชื่อ วันเกิด ที่อยู่ เบอร์โทร ผู้ติดต่อฉุกเฉิน เวลาเรียน ค่าเรียน และคะแนนของคุณ เพื่อจัดการการเรียนการสอน เห็นได้เฉพาะเจ้าหน้าที่ที่เกี่ยวข้อง คุณขอดู แก้ไข หรือลบข้อมูลได้โดยติดต่อโรงเรียน</p>
+        </div>
+        <label class="check"><input type="checkbox" name="consent" required /> <span>ฉันรับทราบ</span></label>
+        <button class="btn gold" type="submit">บันทึก</button>
+        <p class="status" role="status" aria-live="polite"></p>
+      </form>
+
+      <div id="sbody" hidden></div>
+      <button type="button" class="btn" id="sout" hidden>ออกจากระบบ</button>
+    </div>
+  </section>
+</Base>
+
+<style is:global>
+  .stu { padding: 24px 0 60px; }
+  .stu .wrap { max-width: 720px; }
+  .stu h1 { font-size: clamp(1.4rem, 5vw, 2rem); }
+  .stu .notice { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--gold-soft); border-radius: 12px; background: var(--cream-2); font-size: .92rem; }
+  .stu .notice p { margin: 6px 0 0; }
+  .stu .card-s { background: #fff; border: 1px solid var(--gold-soft); border-radius: 14px; padding: 16px; margin: 14px 0; }
+  .stu .card-s h2 { margin: 0 0 8px; font-size: 1.15rem; }
+  .stu .card-s h3 { margin: 16px 0 4px; font-size: 1rem; }
+  .stu table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  .stu td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .stu td:last-child { text-align: right; }
+  /* this page belongs to the school: no centre branding */
+  body.staff > header.top { display: none; }
+</style>
+
+<script>
+  const api = (document.getElementById('stu') as HTMLElement).dataset.api!;
+  const $ = (id: string) => document.getElementById(id) as HTMLElement;
+  const login = $('slogin') as HTMLFormElement;
+  const first = $('sfirst') as HTMLFormElement;
+  const call = async (path: string, body?: unknown) => {
+    const res = await fetch(api + path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await res.json().catch(() => ({}));
+    return { ok: res.ok && d.ok, d };
+  };
+  const el = (tag: string, text = '') => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+  const rows = (list: string[][]) => {
+    const t = el('table');
+    for (const r of list) { const tr = el('tr'); for (const c of r) tr.append(el('td', c)); t.append(tr); }
+    return t;
+  };
+  const baht = (n: number) => n.toLocaleString('th-TH', { maximumFractionDigits: 2 });
+  const dmy = (d: string) => new Date(d + 'T00:00:00+07:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  const STATUS: Record<string, string> = { studying: 'กำลังเรียน', graduated: 'จบแล้ว', paused: 'พักการเรียน', left: 'ออก' };
+  const MARK: Record<string, string> = { present: 'มา', late: 'สาย', absent: 'ขาด', leave: 'ลา' };
+  const say = (f: HTMLFormElement, text: string) => { const s = f.querySelector('.status') as HTMLElement; s.className = 'status err'; s.textContent = text; };
+
+  function view(which: 'login' | 'first' | 'body') {
+    login.hidden = which !== 'login';
+    first.hidden = which !== 'first';
+    $('sbody').hidden = which !== 'body';
+    $('sout').hidden = which === 'login';
+  }
+
+  async function load() {
+    const r = await call('/me');
+    if (!r.ok) { view('login'); return; }
+    if (r.d.mustChange) { $('sname').textContent = r.d.name; view('first'); return; }
+    const { student: s, enrollments } = r.d;
+    const body = $('sbody');
+    body.textContent = '';
+    const me = el('div'); me.className = 'card-s';
+    me.append(el('h2', `${s.code} · ${s.prefix}${s.first_name} ${s.last_name}`), rows([
+      ['วันเกิด', s.birthdate ? dmy(s.birthdate) : '-'], ['โทร', s.phone || '-'], ['ที่อยู่', s.address || '-'],
+      ['ผู้ติดต่อฉุกเฉิน', [s.guardian_name, s.guardian_rel && `(${s.guardian_rel})`, s.guardian_phone].filter(Boolean).join(' ') || '-'],
+    ]));
+    body.append(me);
+    for (const e of enrollments) {
+      const card = el('div'); card.className = 'card-s';
+      const g = e.grades;
+      card.append(el('h2', `${e.course} · ${e.cohort} · ${STATUS[e.status]}`), el('p', e.course_title), rows([
+        ['ชั่วโมงเรียนสะสม', e.target_hours ? `${e.hours} / ${e.target_hours}` : String(e.hours)],
+        ['ค่าเรียน', `${baht(e.fee)} บาท`], ['จ่ายแล้ว', `${baht(e.paid)} บาท`], ['ค้างชำระ', `${baht(e.fee - e.paid)} บาท`],
+        ['คะแนนรวม', g.pct === null ? 'ยังไม่มีคะแนน' : `${g.pct}% ${g.passed === null ? '(ยังไม่ครบ)' : g.passed ? '· ผ่าน' : '· ไม่ผ่าน'}`],
+      ]));
+      if (g.items.length) card.append(el('h3', 'คะแนนรายการ'), rows(g.items.map((i: any) => [i.name, i.score === null ? '-' : `${i.score} / ${i.max_score}`])));
+      if (e.payments.length) card.append(el('h3', 'การจ่ายเงิน'), rows(e.payments.map((p: any) => [dmy(p.paid_on), `${baht(p.amount)} บาท`])));
+      if (e.classes.length) card.append(el('h3', 'การเข้าเรียน'), rows(e.classes.map((c: any) => [`${dmy(c.day)} · ${c.topic}`, `${MARK[c.status]} · ${c.hours} ชม.`])));
+      body.append(card);
+    }
+    view('body');
+  }
+
+  login.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(login);
+    const r = await call('/login', { code: f.get('code'), password: f.get('password') });
+    if (r.ok) { login.reset(); say(login, ''); load(); return; }
+    say(login, r.d.error === 'rate' || r.d.error === 'locked' ? 'ลองบ่อยเกินไป กรุณารอสักครู่' : 'รหัสนักเรียนหรือรหัสผ่านไม่ถูกต้อง');
+  });
+  first.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(first);
+    if (f.get('password') !== f.get('again')) { say(first, 'รหัสผ่านสองช่องไม่ตรงกัน'); return; }
+    const r = await call('/password', { password: f.get('password'), consent: !!f.get('consent') });
+    if (r.ok) { first.reset(); load(); } else say(first, 'บันทึกไม่สำเร็จ');
+  });
+  $('sout').addEventListener('click', async () => { await call('/logout', {}); location.reload(); });
+  load();
+</script>

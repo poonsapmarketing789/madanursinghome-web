@@ -12,6 +12,10 @@ const tabs = [
   { href: u('/admin/resident/'), label: 'จัดการผู้ป่วย', perm: 'residents' },
   { href: u('/admin/family/'), label: 'จัดการญาติ', perm: 'family' },
   { href: u('/admin/updates/'), label: 'บันทึกการดูแล', perm: 'updates' },
+  { href: u('/admin/supplies/'), label: 'ของใช้ผู้ป่วย', perm: 'supplies' },
+  { href: u('/admin/stock/'), label: 'สต็อกสินค้า', perm: 'stock' },
+  { href: u('/admin/crm/'), label: 'ฐานข้อมูลลูกค้า', perm: 'crm' },
+  { href: u('/admin/students/'), label: 'ระบบนักเรียน', perm: 'students' },
   { href: u('/admin/checkin/'), label: 'ลงเวลาทำงาน', perm: 'checkin' },
   { href: u('/admin/schedule/'), label: 'ตารางงาน', perm: 'schedule' },
   { href: u('/admin/payslip/'), label: 'สลิปเงินเดือน', perm: 'payslip' },
@@ -148,6 +152,14 @@ const tabs = [
   .perm-grid input { width: auto; }
   .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--cream-2); border: 1px solid var(--gold-soft); font-size: .8rem; }
   @media print { .adm-tabs, .adm-who, header.top { display: none; } }
+  .adm-tblwrap { overflow-x: auto; }
+  .adm-tbl { width: 100%; border-collapse: collapse; font-size: .93rem; min-width: 560px; }
+  .adm-tbl th, .adm-tbl td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .adm-tbl tr.low td { background: #fdecea; }
+  .adm-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 8px 0 12px; }
+  .adm-row label { display: grid; gap: 2px; font-size: .9rem; }
+  .adm-row select, .adm-row input { width: auto; }
+  .adm-alert { border: 2px solid #b3261e; background: #fdecea; border-radius: 14px; padding: 10px 14px; margin: 10px 0; }
   .adm-dlg { border: 2px solid var(--gold-2); border-radius: 18px; padding: 20px; width: min(92vw, 440px); box-shadow: 0 18px 50px rgba(20,6,50,.55); }
   .adm-dlg::backdrop { background: rgba(24,8,56,.62); backdrop-filter: blur(2px); }
   .adm-dlg h3 { margin: 0 0 8px; color: var(--deep); }
@@ -175,6 +187,16 @@ const tabs = [
     attendance: 'ระบบพนักงาน: รายงานเวลาทำงาน การลา สถานที่ และกะ',
     staff: 'จัดการUser: บัญชีผู้ใช้ระบบ',
     roles: 'โพสิชั่นการเข้าถึง: สร้าง/แก้ไข',
+    attedit: 'แก้เวลาออกงาน: ลง/แก้เวลาออกให้พนักงาน',
+    supplies: 'ของใช้ผู้ป่วย: เบิกของและสรุปค่าใช้จ่าย',
+    stock: 'สต็อกสินค้า: รับเข้า เบิก นับ และตั้งแจ้งเตือน',
+    crm: 'ฐานข้อมูลลูกค้า: ผู้สนใจ ติดตามผล และวิเคราะห์',
+    students: 'ระบบนักเรียน: เข้าใช้และดูทะเบียนนักเรียน',
+    stuedit: 'นักเรียน: เพิ่ม/แก้ไขทะเบียนและการลงเรียน',
+    stuclass: 'นักเรียน: เช็กชื่อและชั่วโมงเรียน',
+    stufee: 'นักเรียน: ดูและรับค่าเรียน',
+    stugrade: 'นักเรียน: ดูและบันทึกคะแนน',
+    stuadmin: 'นักเรียน (ผู้ดูแล): รุ่น ลบข้อมูล รหัสผ่าน แก้ยอด ยกเลิกรายการ',
   };
   const fmt = (t: number) => new Date(t * 1000).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
 

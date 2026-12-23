@@ -129,6 +129,33 @@ export async function handleAttendance(env: Env, route: string, c: Ctx): Promise
   if (!route.startsWith('admin/att/')) return null;
   if (['admin/att/shifttype', 'admin/att/shifttype/delete', 'admin/att/roster/set'].includes(route) ? !can('roster') : !can('attendance')) return deny();
 
+  // admin correction: move a clock-out, or add the missing one. Every change is logged.
+  if (route === 'admin/att/edit') {
+    if (!can('attedit')) return deny();
+    const time = clean(body.time, 5), reason = clean(body.reason, 200);
+    if (!validTime(time) || !reason) return json({ ok: false, error: 'invalid' }, 422);
+    const p = await db.prepare('SELECT id, staff_id, day, kind, at, site_id FROM attendance WHERE id = ?').bind(Number(body.out_id) || Number(body.in_id) || 0).first<any>();
+    if (!p || p.kind !== (Number(body.out_id) ? 'out' : 'in')) return json({ ok: false, error: 'not_found' }, 404);
+    const at = Math.floor(Date.parse(`${p.day}T${time}:00+07:00`) / 1000);
+    if (at > nowSec()) return json({ ok: false, error: 'future' }, 422);
+    const list = (await db.prepare('SELECT id, kind, at FROM attendance WHERE staff_id = ? AND day = ? ORDER BY at, id').bind(p.staff_id, p.day).all()).results as any[];
+    const i = list.findIndex((x) => x.id === p.id);
+    const inRow = p.kind === 'in' ? p : list[i - 1];
+    const next = list[i + 1];
+    if (p.kind === 'in' && next?.kind === 'out') return json({ ok: false, error: 'has_out' }, 409);
+    if ((inRow && at <= inRow.at) || (next && at >= next.at)) return json({ ok: false, error: 'order' }, 422);
+    let punchId = p.id as number;
+    if (p.kind === 'out') {
+      await db.prepare('UPDATE attendance SET at = ?, manual = 1 WHERE id = ?').bind(at, p.id).run();
+    } else {
+      const r = await db.prepare("INSERT INTO attendance (staff_id, day, kind, at, lat, lng, accuracy, distance, site_id, late_min, selfie, manual) VALUES (?,?,'out',?,0,0,0,0,?,0,'',1)").bind(p.staff_id, p.day, at, p.site_id).run();
+      punchId = Number(r.meta.last_row_id);
+    }
+    await db.prepare('INSERT INTO att_edits (staff_id, day, punch_id, old_at, new_at, reason, edited_by, edited_at) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(p.staff_id, p.day, punchId, p.kind === 'out' ? p.at : null, at, reason, c.me.name, nowSec()).run();
+    return json({ ok: true });
+  }
+
   if (route === 'admin/att/settings') {
     const sites = (await db.prepare('SELECT id, name, lat, lng, radius FROM att_sites ORDER BY id').all()).results;
     const staff = (await db.prepare('SELECT id, name, username, site_id, shift_start, shift_end, workdays FROM staff_users ORDER BY id').all()).results;
@@ -217,7 +244,7 @@ export async function handleAttendance(env: Env, route: string, c: Ctx): Promise
     const one = Number(body.id) || 0;
     const anySite = !!(await db.prepare('SELECT 1 FROM att_sites').first());
     const staff = (await db.prepare('SELECT u.id, u.name, u.username, u.shift_start, u.shift_end, u.workdays, u.site_id, u.created_at, r.name AS role FROM staff_users u LEFT JOIN roles r ON r.id = u.role_id' + (one ? ' WHERE u.id = ?' : ' ORDER BY u.id')).bind(...(one ? [one] : [])).all()).results as any[];
-    const att = (await db.prepare('SELECT id, staff_id, day, kind, at, late_min, distance, accuracy, lat, lng FROM attendance WHERE day LIKE ?' + (one ? ' AND staff_id = ?' : '') + ' ORDER BY at, id').bind(month + '-%', ...(one ? [one] : [])).all()).results as any[];
+    const att = (await db.prepare('SELECT id, staff_id, day, kind, at, late_min, distance, accuracy, lat, lng, manual FROM attendance WHERE day LIKE ?' + (one ? ' AND staff_id = ?' : '') + ' ORDER BY at, id').bind(month + '-%', ...(one ? [one] : [])).all()).results as any[];
     const lv = (await db.prepare('SELECT id, staff_id, day, type, note FROM leaves WHERE day LIKE ?' + (one ? ' AND staff_id = ?' : '')).bind(month + '-%', ...(one ? [one] : [])).all()).results as any[];
     const types = typeMap((await db.prepare('SELECT id, name, short, shift_start, shift_end, color FROM shift_types').all()).results as any[]);
     const ros = new Map<string, number>(((await db.prepare('SELECT staff_id, day, shift_type_id FROM roster WHERE day LIKE ?' + (one ? ' AND staff_id = ?' : '')).bind(month + '-%', ...(one ? [one] : [])).all()).results as any[]).map((r) => [r.staff_id + '|' + r.day, r.shift_type_id]));
@@ -249,9 +276,9 @@ export async function handleAttendance(env: Env, route: string, c: Ctx): Promise
         days.push({
           day, status,
           in: i && { id: i.id, at: i.at, late: i.late_min, distance: i.distance, accuracy: i.accuracy, lat: i.lat, lng: i.lng },
-          out: o && { id: o.id, at: o.at, distance: o.distance, lat: o.lat, lng: o.lng, early: minOfDay(o.at) < endMin },
+          out: o && { id: o.id, manual: !!o.manual, at: o.at, distance: o.distance, lat: o.lat, lng: o.lng, early: minOfDay(o.at) < endMin },
           rounds: ps.filter((a) => a.kind === 'in').length,
-          punches: ps.map((a) => ({ id: a.id, kind: a.kind, at: a.at, distance: a.distance, lat: a.lat, lng: a.lng })),
+          punches: ps.map((a) => ({ manual: !!a.manual, id: a.id, kind: a.kind, at: a.at, distance: a.distance, lat: a.lat, lng: a.lng })),
           leave: l && { id: l.id, type: l.type, note: l.note },
         });
       }
@@ -262,7 +289,8 @@ export async function handleAttendance(env: Env, route: string, c: Ctx): Promise
       const site = st?.site_id ? await db.prepare('SELECT name, lat, lng, radius FROM att_sites WHERE id = ?').bind(st.site_id).first<any>() : null;
       const from = Math.floor(Date.parse(month + '-01T00:00:00+07:00') / 1000), to = Math.floor(Date.parse(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7) + '-01T00:00:00+07:00') / 1000);
       const attempts = (await db.prepare('SELECT at, kind, reason, distance, accuracy, lat, lng FROM att_attempts WHERE staff_id = ? AND at >= ? AND at < ? ORDER BY at DESC LIMIT 100').bind(one, from, to).all()).results;
-      return json({ ok: true, month, grace: GRACE_MIN, staff: out, site, attempts });
+      const edits = (await db.prepare('SELECT day, old_at, new_at, reason, edited_by, edited_at FROM att_edits WHERE staff_id = ? AND day LIKE ? ORDER BY edited_at DESC').bind(one, month + '-%').all()).results;
+      return json({ ok: true, month, grace: GRACE_MIN, staff: out, site, attempts, edits });
     }
     return json({ ok: true, month, grace: GRACE_MIN, staff: out });
   }

@@ -2,6 +2,7 @@
 import AdminShell from '../../components/AdminShell.astro';
 ---
 <AdminShell title="ภาพรวม" need="stats" eyebrow="Overview">
+  <div id="ovAlerts"></div>
   <div id="ovTop" class="ov-tiles"></div>
   <div class="ov-grid">
     <section class="ov-card"><h3>ผู้พักอาศัยแยกตามสาขา</h3><div id="ovBranch" class="ov-bars"></div></section>
@@ -57,6 +58,12 @@ import AdminShell from '../../components/AdminShell.astro';
     const r = await adm.call('/overview');
     if (!r.ok) { $('ovTop').textContent = 'โหลดข้อมูลไม่สำเร็จ'; return; }
     const d = r.d;
+    $('ovAlerts').textContent = '';
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+    for (const [n, text, href, perm] of [[d.alerts.low, 'สินค้าถึงขั้นต่ำ', '/admin/stock/', 'stock'], [d.alerts.personal, 'ของส่วนตัวผู้ป่วยใกล้หมด', '/admin/supplies/', 'supplies'], [d.alerts.followups, 'ลูกค้าถึงกำหนดติดตาม', '/admin/crm/', 'crm']] as [number, string, string, string][]) {
+      if (!n) continue;
+      const p = adm.el('p', '', 'adm-alert'); const link = adm.el(adm.can(perm) ? 'a' : 'span', `⚠️ ${text} ${n} รายการ`); if (adm.can(perm)) link.href = base + href; p.append(link); $('ovAlerts').append(p);
+    }
     $('ovTop').textContent = '';
     for (const [l, v] of [['ผู้พักอาศัย', d.residents], ['บัญชีญาติ', d.families], ['ผู้ใช้ระบบ', d.staff], ['โพสิชั่น', d.roles], ['บันทึกการดูแลทั้งหมด', d.updates.total]] as [string, number][]) { const t = adm.el('div', '', 'ov-tile'); t.append(adm.el('small', l), adm.el('b', String(v))); $('ovTop').append(t); }
     bars($('ovBranch'), d.byBranch); bars($('ovProg'), d.byProgram);

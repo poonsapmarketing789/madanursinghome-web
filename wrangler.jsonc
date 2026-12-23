@@ -12,6 +12,8 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "madanursinghome-db", "database_id": "0637e6c0-092e-4b19-a778-d41b86f67a60", "migrations_dir": "migrations" }
   ],
+  // Stock-check reminders: checked every 15 minutes.
+  "triggers": { "crons": ["*/15 * * * *"] },
   // AI assistant (Workers AI).
   "ai": { "binding": "AI" },
   // Web Push public key (the private key is the VAPID_PRIVATE_KEY secret).
